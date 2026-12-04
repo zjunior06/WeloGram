@@ -169,6 +169,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.WeloGramBadges;
+import com.google.firebase.firestore.ListenerRegistration;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
@@ -640,6 +641,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int passwordSuggestionRow;
     private int settingsSectionRow;
     private int settingsSectionRow2;
+    private int welogramSettingsRow;
     private int notificationRow;
     private int languageRow;
     private int privacyRow;
@@ -675,7 +677,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int usernameRow;
     private int welogramBadgeRow = -1;
     private String welogramBadgeDescription;
-    private final Runnable welogramBadgeRefresh = this::refreshWeloGramBadge;
+    private ListenerRegistration welogramBadgeRegistration;
     private int notificationsDividerRow;
     private int notificationsRow;
     private int bizHoursRow;
@@ -2368,6 +2370,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        stopObservingWeloGramBadge();
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
@@ -4527,6 +4530,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 ChatUsersActivity fragment = new ChatUsersActivity(args);
                 fragment.setInfo(chatInfo);
                 presentFragment(fragment);
+            } else if (position == welogramSettingsRow) {
+                presentFragment(new WelogramSettingsActivity());
             } else if (position == notificationRow) {
                 presentFragment(new NotificationsSettingsActivity());
             } else if (position == privacyRow) {
@@ -9839,7 +9844,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         if (!isSettings() && !isTopic && (userId != 0 || chatId != 0) && WeloGramBadges.isEnabled()) {
-            refreshWeloGramBadge();
+            observeWeloGramBadge();
         }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
@@ -9889,8 +9894,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
-        AndroidUtilities.cancelRunOnUIThread(welogramBadgeRefresh);
-        WeloGramBadges.removeRefreshListener(welogramBadgeListener);
+        stopObservingWeloGramBadge();
         super.onPause();
         if (undoView != null) {
             undoView.hide(true, 0);
@@ -10841,26 +10845,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return chatId != 0;
     }
 
-    private final Runnable welogramBadgeListener = this::updateWeloGramBadge;
-
-    private void refreshWeloGramBadge() {
-        updateWeloGramBadge();
-        WeloGramBadges.refresh(welogramBadgeListener);
-        AndroidUtilities.cancelRunOnUIThread(welogramBadgeRefresh);
-        AndroidUtilities.runOnUIThread(welogramBadgeRefresh, WeloGramBadges.REFRESH_INTERVAL_MS);
+    private void observeWeloGramBadge() {
+        stopObservingWeloGramBadge();
+        if (userId != 0) {
+            welogramBadgeRegistration = WeloGramBadges.observe("user", userId, this::setWeloGramBadge);
+        } else if (currentChat != null) {
+            String type = ChatObject.isChannel(currentChat) ? "channel" : "chat";
+            welogramBadgeRegistration = WeloGramBadges.observe(type, chatId, this::setWeloGramBadge);
+        }
     }
 
-    private void updateWeloGramBadge() {
-        if (isFinished) {
-            return;
+    private void stopObservingWeloGramBadge() {
+        if (welogramBadgeRegistration != null) {
+            welogramBadgeRegistration.remove();
+            welogramBadgeRegistration = null;
         }
-        String description = null;
-        if (userId != 0) {
-            description = WeloGramBadges.getDescription("user", userId);
-        } else if (currentChat != null) {
-            description = WeloGramBadges.getDescription(ChatObject.isChannel(currentChat) ? "channel" : "chat", chatId);
-        }
-        if (!TextUtils.equals(welogramBadgeDescription, description)) {
+    }
+
+    private void setWeloGramBadge(String description) {
+        if (!isFinished && !TextUtils.equals(welogramBadgeDescription, description)) {
             welogramBadgeDescription = description;
             updateListAnimated(false);
         }
@@ -10892,6 +10895,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         passwordSuggestionRow = -1;
         settingsSectionRow = -1;
         settingsSectionRow2 = -1;
+        welogramSettingsRow = -1;
         notificationRow = -1;
         languageRow = -1;
         premiumRow = -1;
@@ -11067,6 +11071,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 settingsSectionRow2 = rowCount++;
+                if (WeloGramBadges.isEnabled()) {
+                    welogramSettingsRow = rowCount++;
+                }
                 chatRow = rowCount++;
                 privacyRow = rowCount++;
                 notificationRow = rowCount++;
@@ -13952,7 +13959,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextCell textCell = (TextCell) holder.itemView;
                     textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                    if (position == welogramBadgeRow) {
+                    if (position == welogramSettingsRow) {
+                        textCell.setTextAndIcon(getString(R.string.WeloGramSettingsTitle), R.drawable.welogram_verified, true);
+                    } else if (position == welogramBadgeRow) {
                         textCell.setTextAndIcon(getString(R.string.WeloGramVerified), R.drawable.welogram_verified, false);
                     } else if (position == settingsTimerRow) {
                         TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
@@ -14562,7 +14571,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
-                return position == notificationRow || position == numberRow || position == privacyRow ||
+                return position == welogramSettingsRow || position == notificationRow || position == numberRow || position == privacyRow ||
                         position == languageRow || position == setUsernameRow || position == bioRow ||
                         position == versionRow || position == dataRow || position == chatRow ||
                         position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
@@ -14606,7 +14615,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE_2;
             } else if (position == userInfoRow || position == channelInfoRow || position == bioRow) {
                 return VIEW_TYPE_ABOUT_LINK;
-            } else if (position == welogramBadgeRow || position == settingsTimerRow || position == settingsKeyRow || position == reportRow || position == reportReactionRow || position == deleteReactionRow ||
+            } else if (position == welogramSettingsRow || position == welogramBadgeRow || position == settingsTimerRow || position == settingsKeyRow || position == reportRow || position == reportReactionRow || position == deleteReactionRow ||
                     position == subscribersRow || position == subscribersRequestsRow || position == administratorsRow || position == settingsRow || position == blockedUsersRow ||
                     position == addMemberRow || position == joinRow || position == unblockRow ||
                     position == sendMessageRow || position == notificationRow || position == privacyRow ||
@@ -15891,6 +15900,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, graceSuggestionSectionRow, sparseIntArray);
             put(++pointer, settingsSectionRow, sparseIntArray);
             put(++pointer, settingsSectionRow2, sparseIntArray);
+            put(++pointer, welogramSettingsRow, sparseIntArray);
             put(++pointer, notificationRow, sparseIntArray);
             put(++pointer, languageRow, sparseIntArray);
             put(++pointer, premiumRow, sparseIntArray);

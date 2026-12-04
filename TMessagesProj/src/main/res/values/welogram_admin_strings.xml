@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramSettingsTitle">Configurações Welo</string>
+    <string name="WeloGramAdminSignIn">Entrar como administrador</string>
+    <string name="WeloGramAdminSignOut">Sair da conta de administrador</string>
+    <string name="WeloGramGrantBadge">Dar selo</string>
+    <string name="WeloGramRevokeBadge">Revogar selo</string>
+    <string name="WeloGramAdminSignInInfo">Entre com sua conta de administrador do Welogram para gerenciar selos.</string>
+    <string name="WeloGramAdminChecking">Verificando a permissão…</string>
+    <string name="WeloGramAdminReady">Gerencie os selos de contas, grupos e canais do Welogram.</string>
+    <string name="WeloGramAdminDenied">Esta conta não tem permissão para gerenciar selos.</string>
+    <string name="WeloGramAdminCheckFailed">Não foi possível verificar sua permissão. Confira a conexão e reabra esta página.</string>
+    <string name="WeloGramAdminEmail">E-mail do administrador</string>
+    <string name="WeloGramAdminPassword">Senha</string>
+    <string name="WeloGramAdminMissingCredentials">Preencha o e-mail e a senha.</string>
+    <string name="WeloGramAdminSignInFailed">Não foi possível entrar. Confira o e-mail, a senha e a conexão.</string>
+    <string name="WeloGramPeerUser">Conta pessoal ou bot</string>
+    <string name="WeloGramPeerGroup">Grupo básico</string>
+    <string name="WeloGramPeerChannel">Canal ou supergrupo</string>
+    <string name="WeloGramPeerId">ID numérico do Telegram</string>
+    <string name="WeloGramBadgeDescription">Motivo da verificação</string>
+    <string name="WeloGramBadgeInvalidId">Informe o ID numérico positivo do Telegram, sem prefixos.</string>
+    <string name="WeloGramBadgeInvalidDescription">Escreva um motivo com até 240 caracteres.</string>
+    <string name="WeloGramAdminSaving">Salvando…</string>
+    <string name="WeloGramBadgeRevoked">Selo revogado.</string>
+    <string name="WeloGramBadgeGranted">Selo concedido.</string>
+    <string name="WeloGramAdminSaveFailed">Não foi possível salvar a alteração. Confira a conexão e sua permissão de administrador.</string>
+</resources>
