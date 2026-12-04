@@ -116,13 +116,36 @@ jobs:
             echo "Expected one signed ARM64 APK; found ${#apks[@]}." >&2
             exit 1
           fi
-          asset="$RUNNER_TEMP/WeloGram-arm64-v8a.apk"
+          tag="welogram-latest"
+          asset_name="WeloGram-arm64-v8a-$GITHUB_RUN_NUMBER.apk"
+          asset="$RUNNER_TEMP/$asset_name"
+          notes="APK do WeloGram para Android ARM64 (com.welogram.app). Build #$GITHUB_RUN_NUMBER. [Código-fonte]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Execução]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+
           cp -- "${apks[0]}" "$asset"
-          tag="welogram-apk-$GITHUB_RUN_NUMBER"
-          notes="APK do WeloGram para Android ARM64 (com.welogram.app). [Execução do build]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$tag" "$asset" --target "$GITHUB_SHA" \
-              --title "WeloGram APK #$GITHUB_RUN_NUMBER" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" "$asset" --target "$GITHUB_SHA" --latest \
+              --title 'WeloGram para Android' --notes "$notes" --repo "$GITHUB_REPOSITORY"
+            exit 0
           fi
+
+          existing_assets="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')"
+          mapfile -t previous_assets <<< "$existing_assets"
+          for previous in "${previous_assets[@]}"; do
+            if [[ "$previous" =~ ^WeloGram-arm64-v8a-([0-9]+)\.apk$ ]] &&
+               (( BASH_REMATCH[1] > GITHUB_RUN_NUMBER )); then
+              echo 'A newer APK is already published.'
+              exit 0
+            fi
+          done
+          if ! grep -Fxq -- "$asset_name" <<< "$existing_assets"; then
+            gh release upload "$tag" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+          fi
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" \
+            -f sha="$GITHUB_SHA" -F force=true --silent
+          gh release edit "$tag" --notes "$notes" --latest --repo "$GITHUB_REPOSITORY"
+          for previous in "${previous_assets[@]}"; do
+            if [[ "$previous" =~ ^WeloGram-arm64-v8a-[0-9]+\.apk$ && "$previous" != "$asset_name" ]]; then
+              gh release delete-asset "$tag" "$previous" --yes --repo "$GITHUB_REPOSITORY"
+            fi
+          done
