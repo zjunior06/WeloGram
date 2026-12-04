@@ -23,7 +23,23 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Android build tools
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          tool_dir="$sdk_root/cmdline-tools/telegram"
+          if [[ ! -x "$tool_dir/bin/sdkmanager" ]]; then
+            curl --fail --location --retry 3 \
+              https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip \
+              --output "$RUNNER_TEMP/android-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            mkdir -p "$sdk_root/cmdline-tools"
+            mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$tool_dir"
+          fi
+          sdkmanager="$tool_dir/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --sdk_root="$sdk_root" --licenses
+          "$sdkmanager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
       - name: Build standalone APK
         run: bash ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
       - uses: actions/upload-artifact@v4
