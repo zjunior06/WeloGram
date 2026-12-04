@@ -124,15 +124,15 @@ final class WelogramSocialSession {
     }
 
     static void call(int account, boolean mutation, String path, JSONObject args, Result result) {
-        if (!isSignedIn(account)) {
+        if (mutation && !isSignedIn(account)) {
             result.complete(null);
             return;
         }
-        Session session = sessions.get(UserConfig.getInstance(account).getClientUserId());
+        String token = mutation ? sessions.get(UserConfig.getInstance(account).getClientUserId()).token : null;
         Utilities.externalNetworkQueue.postRunnable(() -> {
             JSONObject response = null;
             try {
-                response = request(session.token, mutation, path, args);
+                response = request(token, mutation, path, args);
             } catch (Exception ignored) {
                 // The caller displays an error and may retry.
             }
@@ -150,7 +150,9 @@ final class WelogramSocialSession {
         connection.setReadTimeout(15000);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("Authorization", "Bearer " + token);
+        if (token != null) {
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+        }
         try {
             JSONObject payload = new JSONObject().put("path", path).put("args", args).put("format", "json");
             try (OutputStream sink = connection.getOutputStream()) {

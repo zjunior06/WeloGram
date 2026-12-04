@@ -7,20 +7,25 @@ import android.graphics.Typeface;
 import android.text.InputFilter;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.view.ViewCompat;
+
 import com.google.firebase.firestore.ListenerRegistration;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.WeloGramBadges;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -35,7 +40,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class WelogramSocialActivity extends BaseFragment {
+public final class WelogramSocialActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate {
+    private final boolean mainTab;
     private final Map<Long, List<ImageView>> badgeViews = new HashMap<>();
     private final Map<Long, Boolean> badgeVisibility = new HashMap<>();
     private final Map<Long, ListenerRegistration> badgeListeners = new HashMap<>();
@@ -49,14 +55,19 @@ public final class WelogramSocialActivity extends BaseFragment {
     private int generation;
 
     public WelogramSocialActivity(int account) {
+        this(account, false);
+    }
+
+    WelogramSocialActivity(int account, boolean mainTab) {
         currentAccount = account;
+        this.mainTab = mainTab;
     }
 
     @Override
     public View createView(Context context) {
         this.context = context;
         actionBar.setTitle(label(postId == null ? R.string.WeloGramSocialTitle : R.string.WeloGramSocialComments));
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        updateBackButton();
         actionBar.createMenu().addItem(1, R.drawable.msg_download).setContentDescription(label(R.string.WeloGramFeedRefresh));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -79,8 +90,46 @@ public final class WelogramSocialActivity extends BaseFragment {
         content.setPadding(dp(16), dp(12), dp(16), dp(24));
         scroll.addView(content);
         fragmentView = scroll;
+        if (mainTab) {
+            FrameLayout root = new FrameLayout(context);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            params.topMargin = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight;
+            root.addView(scroll, params);
+            ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+                int bottom = AndroidUtilities.getDefaultWindowInsets(insets, false).bottom;
+                content.setPadding(dp(16), dp(12), dp(16),
+                        bottom + dp(24 + DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
+                return insets;
+            });
+            content.setPadding(dp(16), dp(12), dp(16), dp(24 + DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
+            fragmentView = root;
+        }
         refresh();
-        return scroll;
+        return fragmentView;
+    }
+
+    @Override
+    public boolean canParentTabsSlide(MotionEvent event, boolean forward) {
+        return mainTab && forward && postId == null;
+    }
+
+    @Override
+    public void onParentScrollToTop() {
+        scroll.smoothScrollTo(0, 0);
+    }
+
+    @Override
+    public boolean onBackPressed(boolean invoked) {
+        if (postId != null) {
+            if (invoked) openFeed();
+            return false;
+        }
+        return super.onBackPressed(invoked);
+    }
+
+    private void updateBackButton() {
+        actionBar.setBackButtonImage(!mainTab || postId != null ? R.drawable.ic_ab_back : 0);
     }
 
     @Override
@@ -108,6 +157,7 @@ public final class WelogramSocialActivity extends BaseFragment {
 
     private void openFeed() {
         postId = null;
+        updateBackButton();
         actionBar.setTitle(label(R.string.WeloGramSocialTitle));
         refresh();
     }
@@ -128,10 +178,10 @@ public final class WelogramSocialActivity extends BaseFragment {
                         if (!isFinished && success) refresh();
                         else if (!isFinished) notice(R.string.WeloGramSocialLoginFailed);
                     })));
-            return;
+        } else {
+            content.addView(action(postId == null ? R.string.WeloGramSocialPublish : R.string.WeloGramSocialComment,
+                    () -> compose(postId == null ? "social:publish" : "social:comment", postId)));
         }
-        content.addView(action(postId == null ? R.string.WeloGramSocialPublish : R.string.WeloGramSocialComment,
-                () -> compose(postId == null ? "social:publish" : "social:comment", postId)));
         loadPage();
     }
 
@@ -215,12 +265,15 @@ public final class WelogramSocialActivity extends BaseFragment {
                 actions.setOrientation(LinearLayout.HORIZONTAL);
                 addPostAction(actions, R.string.WeloGramSocialComments, () -> {
                     postId = id;
+                    updateBackButton();
                     actionBar.setTitle(label(R.string.WeloGramSocialComments));
                     refresh();
                 });
-                addPostAction(actions, R.string.WeloGramSocialRepost, () ->
-                        mutate("social:repost", data("postId", id)));
-                addPostAction(actions, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
+                if (WelogramSocialSession.isSignedIn(currentAccount)) {
+                    addPostAction(actions, R.string.WeloGramSocialRepost, () ->
+                            mutate("social:repost", data("postId", id)));
+                    addPostAction(actions, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
+                }
                 card.addView(actions);
             }
         }

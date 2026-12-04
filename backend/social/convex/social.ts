@@ -75,7 +75,6 @@ export const viewer = query({
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await getAuthor(ctx);
     const result = await ctx.db.query("posts").withIndex("by_status", q => q.eq("status", "visible"))
       .order("desc").paginate(pageSize(args.paginationOpts));
     const page = await Promise.all(result.page.map(async post => {
@@ -121,7 +120,6 @@ export const repost = mutation({
 export const comments = query({
   args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    await getAuthor(ctx);
     const post = await ctx.db.get("posts", args.postId);
     if (!post || post.status !== "visible") throw new ConvexError("POST_UNAVAILABLE");
     const result = await ctx.db.query("comments").withIndex("by_post", q =>
