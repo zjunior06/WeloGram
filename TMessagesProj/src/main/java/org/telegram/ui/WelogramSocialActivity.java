@@ -13,6 +13,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.InputFilter;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -482,6 +487,9 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
                     addPostAction(actions, R.drawable.msg_forward, R.string.WeloGramSocialRepost, () ->
                             mutate("social:repost", data("postId", id)));
                     addPostAction(actions, R.drawable.msg_edit, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
+                    if (entry.optBoolean("isMine")) {
+                        addPostAction(actions, R.drawable.msg_delete, R.string.WeloGramSocialDeletePost, () -> confirmDeletePost(id));
+                    }
                 }
                 addReactions(card, actions, id, entry);
                 card.addView(actions);
@@ -537,30 +545,62 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         }
     }
 
+    private void confirmDeletePost(String id) {
+        showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                .setTitle(label(R.string.WeloGramSocialDeletePost))
+                .setMessage(label(R.string.WeloGramSocialDeletePostConfirm))
+                .setPositiveButton(label(R.string.Delete), (dialog, which) -> {
+                    if (WelogramSocialSession.isSignedIn(currentAccount)) {
+                        mutate("social:removePost", data("postId", id));
+                    } else {
+                        signIn();
+                    }
+                })
+                .setNegativeButton(context.getString(android.R.string.cancel), null)
+                .create());
+    }
+
     private void addReactions(LinearLayout card, LinearLayout actions, String id, JSONObject initial) {
         TextView summary = text("", 15, Theme.key_windowBackgroundWhiteGrayText);
+        summary.setMovementMethod(LinkMovementMethod.getInstance());
         card.addView(summary);
         ImageView like = addPostAction(actions, R.drawable.msg_input_like, R.string.WeloGramSocialLike, null);
         ImageView picker = addPostAction(actions, R.drawable.msg_add, R.string.WeloGramSocialReact, null);
 
         WelogramSocialSession.Result render = state -> {
             JSONArray counts = state.optJSONArray("reactions");
-            StringBuilder line = new StringBuilder();
+            String current = state.isNull("myReaction") ? "" : state.optString("myReaction", "");
+            SpannableStringBuilder line = new SpannableStringBuilder();
             if (counts != null) {
                 for (int i = 0; i < counts.length(); i++) {
                     JSONObject count = counts.optJSONObject(i);
                     if (count == null) continue;
                     if (line.length() > 0) line.append("   ");
-                    line.append(count.optString("emoji")).append(' ').append(count.optInt("count"));
+                    String emoji = count.optString("emoji");
+                    int start = line.length();
+                    line.append(emoji).append(' ').append(Integer.toString(count.optInt("count")));
+                    if (!current.isEmpty() && current.equals(emoji)) {
+                        line.setSpan(new ClickableSpan() {
+                            @Override
+                            public void onClick(View view) {
+                                sendReaction(id, emoji, current, like, picker, summary);
+                            }
+
+                            @Override
+                            public void updateDrawState(TextPaint paint) {
+                                paint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+                                paint.setUnderlineText(false);
+                            }
+                        }, start, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }
             }
             summary.setText(line);
             summary.setVisibility(line.length() == 0 ? View.GONE : View.VISIBLE);
-            String current = state.isNull("myReaction") ? "" : state.optString("myReaction");
-            boolean liked = REACTIONS[0].equals(current);
-            like.setColorFilter(getThemedColor(liked ? Theme.key_windowBackgroundWhiteBlueText4 : Theme.key_windowBackgroundWhiteGrayText));
-            like.setContentDescription(label(liked ? R.string.WeloGramSocialUnlike : R.string.WeloGramSocialLike));
-            like.setOnClickListener(view -> sendReaction(id, REACTIONS[0], current, like, picker, summary));
+            boolean reacted = !current.isEmpty();
+            like.setColorFilter(getThemedColor(reacted ? Theme.key_windowBackgroundWhiteBlueText4 : Theme.key_windowBackgroundWhiteGrayText));
+            like.setContentDescription(label(reacted ? R.string.WeloGramSocialRemoveReaction : R.string.WeloGramSocialLike));
+            like.setOnClickListener(view -> sendReaction(id, reacted ? current : REACTIONS[0], current, like, picker, summary));
             picker.setOnClickListener(view -> {
                 if (!WelogramSocialSession.isSignedIn(currentAccount)) {
                     signIn();
@@ -578,6 +618,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     }
 
     private void sendReaction(String id, String emoji, String current, ImageView like, ImageView picker, TextView summary) {
+        if (!like.isEnabled()) return;
         if (!WelogramSocialSession.isSignedIn(currentAccount)) {
             signIn();
             return;

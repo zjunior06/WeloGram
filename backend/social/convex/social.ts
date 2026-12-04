@@ -65,6 +65,7 @@ async function publicPost(ctx: QueryCtx, post: Post, owner?: string) {
     media: mediaUrl && post.media ? { url: mediaUrl, kind: post.media.kind } : null,
     reactions: post.reactions ?? [],
     myReaction: reaction?.emoji ?? null,
+    isMine: owner !== undefined && post.owner === owner,
   };
 }
 

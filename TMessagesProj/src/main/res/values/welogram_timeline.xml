@@ -5,4 +5,7 @@
     <string name="WeloGramTimelineCommunity">Community</string>
     <string name="WeloGramTimelineHideChannel">Hide channel from Feed</string>
     <string name="WeloGramTimelineRestoreChannels">Restore hidden channels</string>
+    <string name="WeloGramSocialDeletePost">Delete post</string>
+    <string name="WeloGramSocialDeletePostConfirm">Delete this post from the Feed?</string>
+    <string name="WeloGramSocialRemoveReaction">Remove reaction</string>
 </resources>
