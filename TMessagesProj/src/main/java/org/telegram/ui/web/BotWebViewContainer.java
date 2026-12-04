@@ -109,6 +109,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.WelogramSocialSession;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
@@ -550,7 +551,14 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         onOpenUri(uri, null, !bot, false, false);
     }
 
+    private boolean handleWelogramLoginReturn(Uri uri) {
+        if (!WelogramSocialSession.handleInAppBrowserReturn(getContext(), uri)) return false;
+        if (delegate != null) delegate.onCloseRequested(null);
+        return true;
+    }
+
     private void onOpenUri(Uri uri, String browser, boolean tryInstantView, boolean suppressPopup, boolean forceRequest) {
+        if (handleWelogramLoginReturn(uri)) return;
         if (isRequestingPageOpen || System.currentTimeMillis() - lastClickMs > 10_000 && suppressPopup) {
             return;
         }
@@ -4306,6 +4314,9 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         return true;
                     }
                     Uri uriNew = Uri.parse(url);
+                    if (botWebViewContainer != null && botWebViewContainer.handleWelogramLoginReturn(uriNew)) {
+                        return true;
+                    }
                     if (!bot) {
                         if (Browser.openInExternalApp(context, url, true)) {
                             d("shouldOverrideUrlLoading("+url+") = true (openInExternalBrowser)");

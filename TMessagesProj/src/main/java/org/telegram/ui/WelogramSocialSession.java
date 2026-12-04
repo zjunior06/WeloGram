@@ -29,7 +29,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 import kotlin.Unit;
 
-final class WelogramSocialSession {
+public final class WelogramSocialSession {
     private static final String CLIENT_ID = "9277705333";
     private static final String LOGIN_HOST = "app2397386013-login.tg.dev";
     private static final String CONVEX = "https://curious-magpie-309.convex.cloud";
@@ -69,11 +69,23 @@ final class WelogramSocialSession {
         }
     }
 
-    static boolean handleCallback(Uri uri) {
-        if (uri == null || !"https".equals(uri.getScheme()) || !LOGIN_HOST.equals(uri.getHost())
-                || !"/tglogin".equals(uri.getPath()) || uri.getPort() != -1 || uri.getUserInfo() != null) {
+    private static boolean isLoginReturn(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme()) && LOGIN_HOST.equals(uri.getHost())
+                && "/tglogin".equals(uri.getPath()) && uri.getPort() == -1 && uri.getUserInfo() == null;
+    }
+
+    public static boolean handleInAppBrowserReturn(Context context, Uri uri) {
+        if (pending == null || !"com.welogram.app".equals(context.getPackageName()) || !isLoginReturn(uri)) {
             return false;
         }
+        String code = uri.getQueryParameter("code");
+        String error = uri.getQueryParameter("error");
+        if ((code == null || code.isEmpty()) && (error == null || error.isEmpty())) return false;
+        return handleCallback(uri);
+    }
+
+    static boolean handleCallback(Uri uri) {
+        if (!isLoginReturn(uri)) return false;
         PendingLogin login = pending;
         pending = null;
         if (login == null) return true;
