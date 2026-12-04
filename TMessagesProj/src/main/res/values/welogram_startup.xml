@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WeloGram.Start" parent="Theme.TMessages.Start">
+        <item name="android:windowBackground">@drawable/welogram_startup</item>
+    </style>
+</resources>

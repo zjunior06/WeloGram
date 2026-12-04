@@ -68,7 +68,12 @@ upstream_icon = "@mipmap/ic_launcher_sa"
 if manifest_source.count(upstream_icon + '"') != 2:
     raise SystemExit("Standalone manifest changed upstream. Review the WeloGram launcher icon.")
 
-manifest_source = manifest_source.replace(app_label, 'android:label="WeloGram"')
+upstream_theme = 'android:theme="@style/Theme.TMessages.Start"'
+if manifest_source.count(upstream_theme) != 1:
+    raise SystemExit("Standalone manifest changed upstream. Review the Welogram startup theme.")
+
+manifest_source = manifest_source.replace(app_label, 'android:label="@string/WeloGramName"')
+manifest_source = manifest_source.replace(upstream_theme, 'android:theme="@style/Theme.WeloGram.Start"')
 manifest_source = manifest_source.replace(upstream_icon + '"', '@mipmap/welogram_launcher"')
 manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
