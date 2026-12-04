@@ -125,6 +125,10 @@ callback = """            <intent-filter android:autoVerify="true">
                 <data android:scheme="https" android:host="app2397386013-login.tg.dev" android:path="/tglogin" />
             </intent-filter>
 """
-end = launch_block.end() - len("</activity>")
-library_source = library_source[:end] + callback.lstrip() + "        " + library_source[end:]
+launch_activity = launch_block.group()
+if launch_activity.count(upstream_theme) != 1:
+    raise SystemExit("LaunchActivity theme changed upstream. Review the WeloGram startup theme.")
+launch_activity = launch_activity.replace(upstream_theme, 'android:theme="@style/Theme.WeloGram.Start"')
+launch_activity = launch_activity.replace("</activity>", callback.lstrip() + "        </activity>", 1)
+library_source = library_source[:launch_block.start()] + launch_activity + library_source[launch_block.end():]
 library_manifest.write_text(library_source, encoding="utf-8")
