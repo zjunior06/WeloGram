@@ -8,6 +8,10 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
 
 public class LauncherIconController {
+    public static boolean isWelogram() {
+        return "com.welogram.app".equals(ApplicationLoader.applicationContext.getPackageName());
+    }
+
     public static void tryFixLauncherIconIfNeeded() {
         for (LauncherIcon icon : LauncherIcon.values()) {
             if (isEnabled(icon)) {
@@ -34,18 +38,20 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
-        VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
-        AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
-        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, true),
-        TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo, true),
-        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, true);
+        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault, R.mipmap.welogram_launcher, R.string.WeloGramIcon_classic),
+        VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage, R.mipmap.welogram_launcher_lavender, R.string.WeloGramIcon_lavender),
+        AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua, R.mipmap.welogram_launcher_mint, R.string.WeloGramIcon_mint),
+        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, R.mipmap.welogram_launcher_rose, R.string.WeloGramIcon_rose, true),
+        TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo, R.mipmap.welogram_launcher_ocean, R.string.WeloGramIcon_ocean, true),
+        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, R.mipmap.welogram_launcher_night, R.string.WeloGramIcon_night, true);
 
         public final String key;
         public final int background;
         public final int foreground;
         public final int title;
         public final boolean premium;
+        public final int welogramIcon;
+        private final int welogramTitle;
 
         private ComponentName componentName;
 
@@ -56,16 +62,22 @@ public class LauncherIconController {
             return componentName;
         }
 
-        LauncherIcon(String key, int background, int foreground, int title) {
-            this(key, background, foreground, title, false);
+        public String getTitle(Context context) {
+            return isWelogram() ? context.getString(welogramTitle) : org.telegram.messenger.LocaleController.getString(title);
         }
 
-        LauncherIcon(String key, int background, int foreground, int title, boolean premium) {
+        LauncherIcon(String key, int background, int foreground, int title, int welogramIcon, int welogramTitle) {
+            this(key, background, foreground, title, welogramIcon, welogramTitle, false);
+        }
+
+        LauncherIcon(String key, int background, int foreground, int title, int welogramIcon, int welogramTitle, boolean premium) {
             this.key = key;
             this.background = background;
             this.foreground = foreground;
             this.title = title;
             this.premium = premium;
+            this.welogramIcon = welogramIcon;
+            this.welogramTitle = welogramTitle;
         }
     }
 }

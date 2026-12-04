@@ -35,10 +35,14 @@ public class AppIconBulletinLayout extends Bulletin.ButtonLayout {
         textView.setTypeface(Typeface.SANS_SERIF);
         addView(textView, LayoutHelper.createFrameRelatively(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL, 56, 0, 16, 0));
 
-        imageView.setImageDrawable(ContextCompat.getDrawable(context, icon.background));
-        imageView.setOuterPadding(AndroidUtilities.dp(8));
-        imageView.setBackgroundOuterPadding(AndroidUtilities.dp(24));
-        imageView.setForeground(icon.foreground);
-        textView.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AppIconChangedTo, LocaleController.getString(icon.title))));
+        if (LauncherIconController.isWelogram()) {
+            imageView.setWelogramIcon(icon);
+        } else {
+            imageView.setImageDrawable(ContextCompat.getDrawable(context, icon.background));
+            imageView.setOuterPadding(AndroidUtilities.dp(8));
+            imageView.setBackgroundOuterPadding(AndroidUtilities.dp(24));
+            imageView.setForeground(icon.foreground);
+        }
+        textView.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AppIconChangedTo, icon.getTitle(context))));
     }
 }

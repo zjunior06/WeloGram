@@ -79,6 +79,16 @@ if manifest_source.count(app_merge_override) != 1:
     raise SystemExit("Standalone application manifest merge rules changed upstream.")
 manifest_source = manifest_source.replace(app_merge_override, 'tools:replace="android:supportsRtl,android:theme"')
 manifest_source = manifest_source.replace(upstream_icon + '"', '@mipmap/welogram_launcher"')
+for upstream_variant, welogram_variant in (
+    ('@mipmap/icon_6_launcher_sa"', '@mipmap/welogram_launcher_lavender"'),
+    ('@mipmap/icon_4_launcher_sa"', '@mipmap/welogram_launcher_mint"'),
+    ('@mipmap/icon_3_launcher_sa"', '@mipmap/welogram_launcher_rose"'),
+    ('@mipmap/icon_5_launcher_sa"', '@mipmap/welogram_launcher_ocean"'),
+    ('@mipmap/icon_2_launcher_sa"', '@mipmap/welogram_launcher_night"'),
+):
+    if manifest_source.count(upstream_variant) != 2:
+        raise SystemExit("An alternate launcher icon changed upstream. Review the Welogram icon aliases.")
+    manifest_source = manifest_source.replace(upstream_variant, welogram_variant)
 manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
 Path("TMessagesProj_AppStandalone/google-services.json").write_text(firebase, encoding="utf-8")

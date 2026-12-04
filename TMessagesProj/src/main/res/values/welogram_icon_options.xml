@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramIcon_classic">Clássico</string>
+    <string name="WeloGramIcon_lavender">Lavanda</string>
+    <string name="WeloGramIcon_mint">Menta</string>
+    <string name="WeloGramIcon_rose">Rosé</string>
+    <string name="WeloGramIcon_ocean">Oceano</string>
+    <string name="WeloGramIcon_night">Noite</string>
+    <color name="welogram_icon_lavender">#E8DBFF</color>
+    <color name="welogram_icon_mint">#CBF5E9</color>
+    <color name="welogram_icon_rose">#FAD9EA</color>
+    <color name="welogram_icon_ocean">#CADCFF</color>
+    <color name="welogram_icon_night">#23183A</color>
+</resources>

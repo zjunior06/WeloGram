@@ -29,7 +29,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -81,7 +80,6 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
                 LauncherIconController.LauncherIcon icon = availableIcons.get(position);
                 holderView.bind(icon);
                 ThemeBind.selectorBackground(holderView.iconView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(ICONS_ROUND_RADIUS), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector), Color.BLACK), null, ThemeBind.of(Theme.key_listSelector));
-                holderView.iconView.setForeground(icon.foreground);
             }
 
             @Override
@@ -288,11 +286,16 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
         }
 
         private void bind(LauncherIconController.LauncherIcon icon) {
-            iconView.setImageResource(icon.background);
+            if (LauncherIconController.isWelogram()) {
+                iconView.setWelogramIcon(icon);
+            } else {
+                iconView.setImageResource(icon.background);
+                iconView.setForeground(icon.foreground);
+            }
 
             MarginLayoutParams params = (MarginLayoutParams) titleView.getLayoutParams();
             if (icon.premium && !UserConfig.hasPremiumOnAccounts()) {
-                SpannableString str = new SpannableString("d " + LocaleController.getString(icon.title));
+                SpannableString str = new SpannableString("d " + icon.getTitle(getContext()));
                 ColoredImageSpan span = new ColoredImageSpan(R.drawable.msg_mini_premiumlock);
                 span.setTopOffset(1);
                 span.setSize(AndroidUtilities.dp(13));
@@ -302,7 +305,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
                 titleView.setText(str);
             } else {
                 params.rightMargin = 0;
-                titleView.setText(LocaleController.getString(icon.title));
+                titleView.setText(icon.getTitle(getContext()));
             }
             setSelected(LauncherIconController.isEnabled(icon), false);
         }
@@ -316,6 +319,13 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
 
         public AdaptiveIconImageView(Context context) {
             super(context);
+        }
+
+        public void setWelogramIcon(LauncherIconController.LauncherIcon icon) {
+            foreground = null;
+            backgroundOuterPadding = 0;
+            setImageResource(icon.welogramIcon);
+            invalidate();
         }
 
         public void setForeground(int res) {
