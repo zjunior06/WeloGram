@@ -64,7 +64,13 @@ app_label = 'android:label="@string/AppName"'
 if manifest_source.count(app_label) != 1:
     raise SystemExit("Standalone manifest changed upstream. Review the WeloGram app label.")
 
-manifest.write_text(manifest_source.replace(app_label, 'android:label="WeloGram"'), encoding="utf-8")
+upstream_icon = "@mipmap/ic_launcher_sa"
+if manifest_source.count(upstream_icon + '"') != 2:
+    raise SystemExit("Standalone manifest changed upstream. Review the WeloGram launcher icon.")
+
+manifest_source = manifest_source.replace(app_label, 'android:label="WeloGram"')
+manifest_source = manifest_source.replace(upstream_icon + '"', '@mipmap/welogram_launcher"')
+manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
 Path("TMessagesProj_AppStandalone/google-services.json").write_text(firebase, encoding="utf-8")
 Path("TMessagesProj/config/release.keystore").write_bytes(keystore)

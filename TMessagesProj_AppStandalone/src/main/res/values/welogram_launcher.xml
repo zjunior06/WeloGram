@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="welogram_launcher_background">#F9F6EE</color>
+    <item name="welogram_launcher_bitmap" type="mipmap">@drawable/welogram_launcher_art</item>
+</resources>
