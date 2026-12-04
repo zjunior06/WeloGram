@@ -63,6 +63,8 @@ import androidx.core.math.MathUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
+import org.telegram.ui.Components.WelogramBadgeBinding;
+import org.telegram.ui.Components.WelogramBadgeSpan;
 import org.telegram.messenger.ChatThemeController;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.ContactsController;
@@ -682,6 +684,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private StaticLayout mentionLayout;
 
     private boolean drawVerified;
+    private WelogramBadgeSpan welogramBadgeSpan;
+    private final WelogramBadgeBinding welogramBadge = new WelogramBadgeBinding(visible -> {
+        welogramBadgeSpan = visible ? new WelogramBadgeSpan(getContext(), 15) : null;
+        updateLayout = true;
+        requestLayout();
+        invalidate();
+    });
     private boolean drawBotVerified;
     private boolean drawPremium;
     private final View emojiStatusView;
@@ -832,6 +841,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         folderId = folder;
         messageId = 0;
+        bindWelogramBadge();
         if (update(0, false)) {
             requestLayout();
         }
@@ -846,6 +856,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setDialog(CustomDialog dialog) {
+        welogramBadge.clear();
         customDialog = dialog;
         messageId = 0;
         update(0);
@@ -913,6 +924,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         message = messageObject;
         useMeForMyMessages = useMe;
         isDialogCell = false;
+        welogramBadge.clear();
         lastMessageDate = date;
         currentEditDate = messageObject != null ? messageObject.messageOwner.edit_date : 0;
         unreadCount = 0;
@@ -937,6 +949,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         message = messageObject;
         useMeForMyMessages = useMe;
         isDialogCell = false;
+        welogramBadge.clear();
         lastMessageDate = date;
         currentEditDate = messageObject != null ? messageObject.messageOwner.edit_date : 0;
         unreadCount = 0;
@@ -965,6 +978,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         this.preloader = preloader;
     }
 
+    private void bindWelogramBadge() {
+        if (!isAttachedToWindow() || !isDialogCell || customDialog != null
+                || currentDialogFolderId != 0 || isTopic) {
+            welogramBadge.clear();
+            return;
+        }
+        long id = currentDialogId;
+        welogramBadge.bind(DialogObject.isUserDialog(id) ? id : 0, DialogObject.isChatDialog(id)
+                ? MessagesController.getInstance(currentAccount).getChat(-id) : null);
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
@@ -972,6 +996,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         drawRevealBackground = false;
         currentRevealProgress = 0.0f;
         attachedToWindow = false;
+        welogramBadge.clear();
         reorderIconProgress = getIsPinned() && drawReorder ? 1.0f : 0.0f;
         avatarImage.onDetachedFromWindow();
         for (int i = 0; i < thumbImage.length; ++i) {
@@ -1009,6 +1034,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             thumbImage[i].onAttachedToWindow();
         }
         resetPinnedArchiveState();
+        bindWelogramBadge();
         animatedEmojiStack = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack, messageLayout);
         animatedEmojiStack2 = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack2, messageNameLayout);
         animatedEmojiStack3 = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack3, buttonLayout);
@@ -2464,7 +2490,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             nameIsEllipsized = Theme.dialogs_namePaint[paintIndex].measureText(nameStringFinal.toString()) > ellipsizeWidth;
             if (!twoLinesForName) {
-                nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END);
+                int badgeWidth = welogramBadgeSpan != null ? welogramBadgeSpan.width() : 0;
+                nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex],
+                        Math.max(0, ellipsizeWidth - badgeWidth), TextUtils.TruncateAt.END);
             }
             nameStringFinal = Emoji.replaceEmoji(nameStringFinal, Theme.dialogs_namePaint[paintIndex].getFontMetricsInt(), false);
             if (message != null && message.hasHighlightedWords()) {
@@ -2472,6 +2500,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (s != null) {
                     nameStringFinal = s;
                 }
+            }
+            if (welogramBadgeSpan != null) {
+                nameStringFinal = welogramBadgeSpan.appendTo(nameStringFinal);
             }
             if (twoLinesForName) {
                 nameLayout = StaticLayoutEx.createStaticLayout(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.END, ellipsizeWidth, 2);
@@ -5658,6 +5689,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (drawVerified) {
             sb.append(getString(R.string.AccDescrVerified));
             sb.append(". ");
+        }
+        if (welogramBadgeSpan != null) {
+            sb.append(getContext().getString(R.string.WeloGramVerified)).append(". ");
         }
         if (dialogMuted) {
             sb.append(getString(R.string.AccDescrNotificationsMuted));

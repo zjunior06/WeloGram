@@ -84,7 +84,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public BackupImageView avatarImageView;
     private boolean avatarImageIsHidden;
     private SimpleTextView titleTextView;
+    private boolean welogramBadgeVisible;
     private AtomicReference<SimpleTextView> titleTextLargerCopyView = new AtomicReference<>();
+    private final WelogramBadgeBinding welogramBadge = new WelogramBadgeBinding(visible -> {
+        welogramBadgeVisible = visible;
+        titleTextView.setWelogramBadge(visible, null);
+        SimpleTextView copy = titleTextLargerCopyView.get();
+        if (copy != null) copy.setWelogramBadge(visible, null);
+    });
     private SimpleTextView subtitleTextView;
     private AnimatedTextView animatedSubtitleTextView;
     private AtomicReference<SimpleTextView> subtitleTextLargerCopyView = new AtomicReference<>();
@@ -727,6 +734,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextLargerCopyView.setRightDrawableOutside(titleTextView.getRightDrawableOutside());
         titleTextLargerCopyView.setLeftDrawable(titleTextView.getLeftDrawable());
         titleTextLargerCopyView.setText(titleTextView.getText());
+        titleTextLargerCopyView.setWelogramBadge(welogramBadgeVisible, null);
         titleTextLargerCopyView.animate().alpha(0).setDuration(350).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).withEndAction(() -> {
             SimpleTextView titleTextLargerCopyView2 = this.titleTextLargerCopyView.get();
             if (titleTextLargerCopyView2 != null) {
@@ -958,6 +966,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             value = Emoji.replaceEmoji(value, titleTextView.getPaint().getFontMetricsInt(), false);
         }
         titleTextView.setText(value);
+        if (isAttachedToWindow()) bindWelogramBadge();
         rightDrawableIsScam = false;
         if (scam || fake || spam) {
             rightDrawableIsScam = true;
@@ -1538,9 +1547,21 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
     }
 
+    private void bindWelogramBadge() {
+        if (parentFragment == null || parentFragment.getChatMode() != ChatActivity.MODE_DEFAULT
+                || parentFragment.isThreadChat() || parentFragment.isTopic) {
+            welogramBadge.clear();
+            return;
+        }
+        TLRPC.User user = parentFragment.getCurrentUser();
+        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        welogramBadge.bind(user != null && !UserObject.isUserSelf(user) ? user.id : 0, chat);
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        bindWelogramBadge();
         if (parentFragment != null) {
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
             NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
@@ -1561,6 +1582,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        welogramBadge.clear();
         if (parentFragment != null) {
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.didUpdateConnectionState);
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);

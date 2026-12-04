@@ -40,7 +40,9 @@ import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
+import org.telegram.messenger.R;
 import org.telegram.ui.Cells.DialogCell;
+import org.telegram.ui.Components.WelogramBadgeSpan;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.EmptyStubSpan;
@@ -66,6 +68,18 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private Drawable leftDrawable;
     private Drawable rightDrawable;
     private Drawable rightDrawable2;
+    private WelogramBadgeSpan welogramBadge;
+    private Runnable welogramBadgeClick;
+    private boolean welogramBadgePressed;
+
+    public void setWelogramBadge(boolean visible, Runnable onClick) {
+        if (visible == (welogramBadge != null) && onClick == welogramBadgeClick) return;
+        welogramBadge = visible ? new WelogramBadgeSpan(getContext(), 17) : null;
+        welogramBadgeClick = visible ? onClick : null;
+        welogramBadgePressed = false;
+        requestLayout();
+        invalidate();
+    }
     private Drawable replacedDrawable;
     private String replacedText;
     private int replacingDrawableTextIndex;
@@ -304,7 +318,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     public int getSideDrawablesSize() {
-        int size = 0;
+        int size = welogramBadge == null ? 0 : welogramBadge.width();
         if (leftDrawable != null) {
             size += leftDrawable.getIntrinsicWidth() + drawablePadding;
         }
@@ -422,6 +436,10 @@ public class SimpleTextView extends View implements Drawable.Callback {
                         width += rightDrawableWidth;
                         width += drawablePadding;
                     }
+                }
+                if (welogramBadge != null && !TextUtils.isEmpty(text)) {
+                    text = TextUtils.ellipsize(text, textPaint, Math.max(0, width - welogramBadge.width()), TextUtils.TruncateAt.END);
+                    text = welogramBadge.appendTo(text);
                 }
                 if (buildFullLayout) {
                     CharSequence string = text;
@@ -845,6 +863,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (welogramBadge != null) welogramBadge.clearBounds();
         int textOffsetX = 0;
         layoutX = 0;
         layoutY = 0;
@@ -1283,7 +1302,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         super.onInitializeAccessibilityNodeInfo(info);
         info.setVisibleToUser(true);
         info.setClassName("android.widget.TextView");
-        info.setText(text);
+        info.setText(welogramBadge == null ? text : getText() + ", " + getContext().getString(R.string.WeloGramVerified));
     }
 
     public void setFullLayoutAdditionalWidth(int fullLayoutAdditionalWidth, int fullLayoutLeftOffset) {
@@ -1330,6 +1349,21 @@ public class SimpleTextView extends View implements Drawable.Callback {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (welogramBadge != null && welogramBadgeClick != null) {
+            int action = event.getActionMasked();
+            boolean hit = welogramBadge.contains(event.getX() - layoutX, event.getY() - layoutY);
+            if (action == MotionEvent.ACTION_DOWN && hit) {
+                welogramBadgePressed = true;
+                return true;
+            }
+            if (welogramBadgePressed) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    welogramBadgePressed = false;
+                    if (action == MotionEvent.ACTION_UP && hit) welogramBadgeClick.run();
+                }
+                return true;
+            }
+        }
         if (rightDrawableOnClickListener != null && rightDrawable != null) {
             AndroidUtilities.rectTmp.set(rightDrawableX - dp(16), rightDrawableY - dp(16), rightDrawableX + dp(16), rightDrawableY + dp(16));
             if (event.getAction() == MotionEvent.ACTION_DOWN && AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY())) {

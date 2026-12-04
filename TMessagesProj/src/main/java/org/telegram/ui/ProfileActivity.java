@@ -5524,7 +5524,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
                 if (isFocusable() && (nameTextViewRightDrawableContentDescription != null || nameTextViewRightDrawable2ContentDescription != null)) {
-                    StringBuilder s = new StringBuilder(getText());
+                    StringBuilder s = new StringBuilder(info.getText());
                     if (nameTextViewRightDrawable2ContentDescription != null) {
                         if (s.length() > 0) s.append(", ");
                         s.append(nameTextViewRightDrawable2ContentDescription);
@@ -5551,6 +5551,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setTextSizePx(dp(17.5f));
         nameTextView.setGravity(Gravity.LEFT);
         nameTextView.setTypeface(AndroidUtilities.bold());
+        updateWelogramNameBadge();
         nameTextView.setLeftDrawableTopPadding(-AndroidUtilities.dp(1.3f));
         nameTextView.setPivotX(0);
         nameTextView.setPivotY(0);
@@ -9845,7 +9846,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
-        if (!isSettings() && !isTopic && (userId != 0 || chatId != 0) && WeloGramBadges.isEnabled()) {
+        if (!isTopic && (userId != 0 || chatId != 0) && WeloGramBadges.isEnabled()) {
             observeWeloGramBadge();
         }
         if (sharedMediaLayout != null) {
@@ -10867,7 +10868,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void setWeloGramBadge(WeloGramBadges.Badge badge) {
         if (!isFinished && !java.util.Objects.equals(welogramBadge, badge)) {
             welogramBadge = badge;
+            updateWelogramNameBadge();
             updateListAnimated(false);
+        }
+    }
+
+    private void updateWelogramNameBadge() {
+        if (nameTextView != null) {
+            nameTextView.setWelogramBadge(welogramBadge != null,
+                    welogramBadge != null ? this::showWeloGramBadgeCard : null);
         }
     }
 
@@ -10894,39 +10903,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listAdapter.notifyItemChanged(position);
     }
 
-    private String getWelogramPeerId() {
-        return Long.toString(userId != 0 ? userId : chatId);
-    }
-
     private void showWeloGramPeerId() {
-        Context context = getParentActivity();
-        if (context == null) return;
-
-        String peerId = getWelogramPeerId();
-        AlertDialog.Builder dialog = new AlertDialog.Builder(context, resourcesProvider)
-                .setTitle(context.getString(R.string.WeloGramProfilePeerId))
-                .setNegativeButton(getString(R.string.Cancel), null);
-        if (userId != 0 || currentChat == null) {
-            dialog.setMessage(peerId)
-                    .setPositiveButton(context.getString(R.string.WeloGramProfileCopyId),
-                            (view, which) -> copyWelogramPeerId(peerId));
-        } else {
-            long botId = ChatObject.isChannel(currentChat) ? -(1_000_000_000_000L + chatId) : -chatId;
-            String botApiId = Long.toString(botId);
-            String[] ids = {peerId, botApiId};
-            dialog.setItems(new CharSequence[]{
-                    context.getString(R.string.WeloGramProfileRawIdOption, peerId),
-                    context.getString(R.string.WeloGramProfileBotIdOption, botApiId),
-            }, (view, which) -> copyWelogramPeerId(ids[which]));
+        if (getParentActivity() == null) {
+            return;
         }
-        showDialog(dialog.create());
-    }
-
-    private void copyWelogramPeerId(String id) {
-        if (AndroidUtilities.addToClipboard(id) && !isFinished) {
-            BulletinFactory.of(this).createCopyBulletin(
-                    ApplicationLoader.applicationContext.getString(R.string.WeloGramProfileIdCopied)).show();
-        }
+        String peerId = Long.toString(userId != 0 ? userId : chatId);
+        showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setTitle(getParentActivity().getString(R.string.WeloGramProfilePeerId))
+                .setMessage(peerId)
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setPositiveButton(getParentActivity().getString(R.string.WeloGramProfileCopyId), (dialog, which) -> {
+                    if (AndroidUtilities.addToClipboard(peerId) && !isFinished) {
+                        BulletinFactory.of(this).createCopyBulletin(
+                                ApplicationLoader.applicationContext.getString(R.string.WeloGramProfileIdCopied)).show();
+                    }
+                })
+                .create());
     }
 
     private void showWeloGramBadgeCard() {
@@ -11167,9 +11159,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 numberRow = rowCount++;
                 setUsernameRow = rowCount++;
                 bioRow = rowCount++;
-                if (showWelogramPeerId) {
-                    welogramPeerIdRow = rowCount++;
-                }
 
                 settingsSectionRow = rowCount++;
 
@@ -14094,8 +14083,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setText(holder.itemView.getContext().getString(following
                                 ? R.string.WeloGramFeedUnfollow : R.string.WeloGramFeedFollow), false);
                     } else if (position == welogramPeerIdRow) {
-                        textCell.setTextAndValueAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramProfilePeerId),
-                                getWelogramPeerId(), R.drawable.msg_link, false);
+                        textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramProfilePeerId), R.drawable.msg_link, false);
                     } else if (position == welogramBadgeRow) {
                         textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramVerified), R.drawable.welogram_verified, false);
                     } else if (position == settingsTimerRow) {
