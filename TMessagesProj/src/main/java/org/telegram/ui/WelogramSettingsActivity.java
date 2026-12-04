@@ -58,6 +58,8 @@ public class WelogramSettingsActivity extends BaseFragment {
 
         addSection(context, content, R.string.WeloGramHubAppearance);
         LinearLayout appearanceCard = addCard(context, content);
+        addAction(context, appearanceCard, R.string.WeloGramThemeTitle, R.drawable.settings_chat, true,
+                () -> presentFragment(new WelogramThemeActivity()));
         TextView iconHeading = text(context, context.getString(R.string.WeloGramHubLauncherIcon), 16, true);
         iconHeading.setPadding(dp(18), dp(14), dp(18), 0);
         appearanceCard.addView(iconHeading);

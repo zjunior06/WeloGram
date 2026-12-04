@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramThemeTitle">Temas Welogram</string>
+    <string name="WeloGramThemeFollowSystem">Seguir o tema do sistema</string>
+    <string name="WeloGramThemeActive">Ativo</string>
+    <string name="WeloGramThemeSelected">%1$s · Ativo</string>
+    <string name="WeloGramThemeApply">Aplicar tema %1$s</string>
+    <string name="WeloGramThemeSampleIncoming">Oi! Viu o tema novo?</string>
+    <string name="WeloGramThemeSampleOutgoing">Já estou usando 💜</string>
+</resources>

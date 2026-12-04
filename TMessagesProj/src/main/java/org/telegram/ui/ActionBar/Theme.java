@@ -3791,6 +3791,13 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        if ("com.welogram.app".equals(ApplicationLoader.applicationContext.getPackageName())) {
+            registerWelogramTheme("Lavanda", "welogram_lavanda.attheme", false,
+                    0xFFF2E9FA, 0xFFFFFAFF, 0xFFE5D3FC);
+            registerWelogramTheme("Noite Violeta", "welogram_noite_violeta.attheme", true,
+                    0xFF181221, 0xFF2C2239, 0xFF513275);
+        }
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -5385,6 +5392,19 @@ public class Theme {
             FileLog.e(e);
         }
         return null;
+    }
+
+    private static void registerWelogramTheme(String name, String asset, boolean dark, int background, int incoming, int outgoing) {
+        ThemeInfo theme = new ThemeInfo();
+        theme.name = name;
+        theme.assetName = asset;
+        theme.previewBackgroundColor = background;
+        theme.previewInColor = incoming;
+        theme.previewOutColor = outgoing;
+        theme.isDark = dark ? ThemeInfo.DARK : ThemeInfo.LIGHT;
+        theme.sortIndex = dark ? 6 : 5;
+        themes.add(theme);
+        themesDict.put(name, theme);
     }
 
     public static ThemeInfo getTheme(String key) {
