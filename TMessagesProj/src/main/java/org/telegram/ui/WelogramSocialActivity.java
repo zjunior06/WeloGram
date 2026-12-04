@@ -43,6 +43,7 @@ import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.WeloGramBadges;
@@ -899,7 +900,8 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     }
 
     private String label(int id) {
-        return context.getString(id);
+        String translated = LocaleController.nullable(LocaleController.getString(id));
+        return translated != null ? translated : context.getString(id);
     }
 
     private void addNotice(int id) {

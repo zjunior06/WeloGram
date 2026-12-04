@@ -12132,4 +12132,12 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="WeloGramTimelineAll">All</string>
+    <string name="WeloGramTimelineChannels">Channels</string>
+    <string name="WeloGramTimelineCommunity">Community</string>
+    <string name="WeloGramTimelineHideChannel">Hide channel from Feed</string>
+    <string name="WeloGramTimelineRestoreChannels">Restore hidden channels</string>
+    <string name="WeloGramSocialDeletePost">Delete post</string>
+    <string name="WeloGramSocialDeletePostConfirm">Delete this post from the Feed?</string>
+    <string name="WeloGramSocialRemoveReaction">Remove reaction</string>
 </resources>

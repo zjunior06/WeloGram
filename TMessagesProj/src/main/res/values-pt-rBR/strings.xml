@@ -1249,4 +1249,12 @@
     <string name="RemindDayAt">\'Lembrar em\' d \'de\' MMM \'às\' HH:mm</string>
     <string name="RemindDayYearAt">\'Lembrar em\' d \'de\' MMM \'de\' yyyy \'às\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
+    <string name="WeloGramTimelineAll">Tudo</string>
+    <string name="WeloGramTimelineChannels">Canais</string>
+    <string name="WeloGramTimelineCommunity">Comunidade</string>
+    <string name="WeloGramTimelineHideChannel">Ocultar canal do Feed</string>
+    <string name="WeloGramTimelineRestoreChannels">Mostrar canais ocultos</string>
+    <string name="WeloGramSocialDeletePost">Excluir post</string>
+    <string name="WeloGramSocialDeletePostConfirm">Excluir esta publicação do Feed?</string>
+    <string name="WeloGramSocialRemoveReaction">Remover reação</string>
 </resources>
