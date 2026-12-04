@@ -9,9 +9,12 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.google.firebase.firestore.ListenerRegistration;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -20,6 +23,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.WeloGramBadges;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -29,7 +33,9 @@ import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -39,6 +45,9 @@ public final class WelogramFeedActivity extends BaseFragment {
     private LinearLayout content;
     private Context context;
     private int requestGeneration;
+    private boolean observingBadges;
+    private final Map<Long, List<ImageView>> badgeViews = new HashMap<>();
+    private final List<ListenerRegistration> badgeListeners = new ArrayList<>();
 
     public WelogramFeedActivity(int account) {
         currentAccount = account;
@@ -127,12 +136,30 @@ public final class WelogramFeedActivity extends BaseFragment {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        observingBadges = true;
+        startBadgeListeners();
+    }
+
+    @Override
+    public void onPause() {
+        observingBadges = false;
+        stopBadgeListeners();
+        super.onPause();
+    }
+
+    @Override
     public void onFragmentDestroy() {
+        stopBadgeListeners();
+        badgeViews.clear();
         requestGeneration++;
         super.onFragmentDestroy();
     }
 
     private void refresh() {
+        stopBadgeListeners();
+        badgeViews.clear();
         int generation = ++requestGeneration;
         Map<Long, String> selected = sources(currentAccount);
         content.removeAllViews();
@@ -209,6 +236,27 @@ public final class WelogramFeedActivity extends BaseFragment {
         for (Post post : batch.posts) {
             addPost(post);
         }
+        startBadgeListeners();
+    }
+
+    private void startBadgeListeners() {
+        if (!observingBadges || !badgeListeners.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Long, List<ImageView>> entry : badgeViews.entrySet()) {
+            badgeListeners.add(WeloGramBadges.observe("channel", entry.getKey(), badge -> {
+                for (ImageView icon : entry.getValue()) {
+                    icon.setVisibility(badge == null ? View.GONE : View.VISIBLE);
+                }
+            }));
+        }
+    }
+
+    private void stopBadgeListeners() {
+        for (ListenerRegistration listener : badgeListeners) {
+            listener.remove();
+        }
+        badgeListeners.clear();
     }
 
     private void showStatus(int label) {
@@ -225,7 +273,23 @@ public final class WelogramFeedActivity extends BaseFragment {
                 getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)));
         TextView title = createText(post.title, 16, Theme.key_windowBackgroundWhiteBlackText);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        card.addView(title);
+        LinearLayout authorRow = new LinearLayout(context);
+        authorRow.setOrientation(LinearLayout.HORIZONTAL);
+        authorRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        authorRow.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView badgeIcon = new ImageView(context);
+        badgeIcon.setImageResource(R.drawable.welogram_verified);
+        badgeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+        badgeIcon.setContentDescription(context.getString(R.string.WeloGramVerified));
+        badgeIcon.setVisibility(View.GONE);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(dp(17), dp(17));
+        badgeParams.setMarginStart(dp(6));
+        authorRow.addView(badgeIcon, badgeParams);
+        badgeViews.computeIfAbsent(post.channelId, ignored -> new ArrayList<>()).add(badgeIcon);
+        card.addView(authorRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         String date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                 .format(new Date(post.message.date * 1000L));
         card.addView(createText(date, 12, Theme.key_windowBackgroundWhiteGrayText));

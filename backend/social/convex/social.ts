@@ -26,11 +26,15 @@ async function getAuthor(ctx: MutationCtx | QueryCtx) {
   }
   const name = user.name?.trim().slice(0, 100) || "Usuário do Telegram";
   const username = user.preferredUsername;
+  const idClaim = user["id"];
+  const telegramId = typeof idClaim === "number" && Number.isSafeInteger(idClaim) ? String(idClaim) : idClaim;
   return {
     owner: user.tokenIdentifier,
-    author: username && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(username)
-      ? { name, username }
-      : { name },
+    author: {
+      name,
+      ...(username && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(username) ? { username } : {}),
+      ...(typeof telegramId === "string" && /^[1-9][0-9]{0,18}$/.test(telegramId) ? { telegramId } : {}),
+    },
   };
 }
 

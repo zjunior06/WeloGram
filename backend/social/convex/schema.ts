@@ -6,6 +6,7 @@ export const postKind = v.union(v.literal("post"), v.literal("repost"), v.litera
 export const publicAuthor = v.object({
   name: v.string(),
   username: v.optional(v.string()),
+  telegramId: v.optional(v.string()),
 });
 
 export default defineSchema({
