@@ -286,6 +286,9 @@ public final class WelogramSocialSession {
             if (httpStatus != 200) {
                 if ("social:viewer".equals(path)) {
                     Log.w(LOGIN_LOG_TAG, "Convex viewer returned HTTP " + httpStatus);
+                    if (httpStatus == HttpsURLConnection.HTTP_UNAUTHORIZED) {
+                        logViewerAuthError(connection);
+                    }
                 }
                 throw new IOException("Convex request failed");
             }
@@ -303,6 +306,54 @@ public final class WelogramSocialSession {
             }
         } finally {
             connection.disconnect();
+        }
+    }
+
+    private static void logViewerAuthError(HttpsURLConnection connection) {
+        try (InputStream source = connection.getErrorStream()) {
+            if (source == null) {
+                Log.w(LOGIN_LOG_TAG, "Convex returned no authentication error details");
+                return;
+            }
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            int count;
+            while ((count = source.read(buffer)) != -1) {
+                if (output.size() + count > 4096) {
+                    Log.w(LOGIN_LOG_TAG, "Convex authentication error response exceeded the size limit");
+                    return;
+                }
+                output.write(buffer, 0, count);
+            }
+            JSONObject error = new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            String code = error.optString("code");
+            String message = error.optString("message").toLowerCase(java.util.Locale.ROOT);
+            String reason = "unclassified";
+            if (message.contains("could not parse") || message.contains("malformed")) {
+                reason = "malformed token";
+            } else if (message.contains("no auth provider") || message.contains("noauthproviderfound")) {
+                reason = "no matching auth provider";
+            } else if (message.contains("expired")) {
+                reason = "expired token";
+            } else if (message.contains("audience")) {
+                reason = "audience validation failed";
+            } else if (message.contains("issuer")) {
+                reason = "issuer validation failed";
+            } else if (message.contains("signature") || message.contains("jwks") || message.contains("algorithm")) {
+                reason = "signature, signing key, or algorithm validation failed";
+            }
+            switch (code) {
+                case "InvalidAuthHeader":
+                case "NoAuthProviderFound":
+                case "Unauthenticated":
+                case "InvalidAuthToken":
+                    Log.w(LOGIN_LOG_TAG, "Convex authentication error: " + code + " (" + reason + ")");
+                    break;
+                default:
+                    Log.w(LOGIN_LOG_TAG, "Convex authentication error: " + reason);
+            }
+        } catch (Exception error) {
+            Log.w(LOGIN_LOG_TAG, "Convex authentication error details unavailable: " + error.getClass().getSimpleName());
         }
     }
 
