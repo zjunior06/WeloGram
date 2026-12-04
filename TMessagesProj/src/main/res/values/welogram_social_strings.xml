@@ -4,7 +4,11 @@
     <string name="WeloGramSocialTitle">Feed social</string>
     <string name="WeloGramSocialLogin">Entrar com Telegram</string>
     <string name="WeloGramSocialLoginInfo">Entre para publicar, comentar ou repostar.</string>
-    <string name="WeloGramSocialLoginFailed">Não foi possível confirmar a conta. Use a mesma conta que está ativa no Welogram.</string>
+    <string name="WeloGramSocialLoginFailed">O Feed não conseguiu validar o login. Tente de novo.</string>
+    <string name="WeloGramSocialLoginNoAccount">Abra uma conta do Telegram no Welogram para entrar no Feed.</string>
+    <string name="WeloGramSocialLoginAuthorizationFailed">O Telegram não concluiu a autorização. Tente entrar de novo.</string>
+    <string name="WeloGramSocialLoginExpired">O pedido de login expirou. Toque em Entrar com Telegram novamente.</string>
+    <string name="WeloGramSocialLoginAccountMismatch">A conta autorizada é diferente da conta ativa no Welogram.</string>
     <string name="WeloGramSocialPublish">Escrever publicação</string>
     <string name="WeloGramSocialComment">Comentar</string>
     <string name="WeloGramSocialComments">Comentários</string>

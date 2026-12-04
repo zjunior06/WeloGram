@@ -202,9 +202,28 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     }
 
     private void signIn() {
-        WelogramSocialSession.login(context, currentAccount, success -> {
-            if (!isFinished && success) refresh();
-            else if (!isFinished) notice(R.string.WeloGramSocialLoginFailed);
+        WelogramSocialSession.login(context, currentAccount, status -> {
+            if (isFinished) return;
+            switch (status) {
+                case SUCCESS:
+                    refresh();
+                    break;
+                case NO_ACCOUNT:
+                    notice(R.string.WeloGramSocialLoginNoAccount);
+                    break;
+                case AUTHORIZATION_FAILED:
+                    notice(R.string.WeloGramSocialLoginAuthorizationFailed);
+                    break;
+                case SESSION_EXPIRED:
+                    notice(R.string.WeloGramSocialLoginExpired);
+                    break;
+                case ACCOUNT_MISMATCH:
+                    notice(R.string.WeloGramSocialLoginAccountMismatch);
+                    break;
+                case VALIDATION_FAILED:
+                    notice(R.string.WeloGramSocialLoginFailed);
+                    break;
+            }
         });
     }
 

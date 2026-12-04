@@ -43,8 +43,12 @@ final class WelogramSocialSession {
         void complete(JSONObject response);
     }
 
+    enum LoginStatus {
+        SUCCESS, NO_ACCOUNT, AUTHORIZATION_FAILED, SESSION_EXPIRED, VALIDATION_FAILED, ACCOUNT_MISMATCH
+    }
+
     interface LoginResult {
-        void complete(boolean success);
+        void complete(LoginStatus status);
     }
 
     private WelogramSocialSession() {}
@@ -52,7 +56,7 @@ final class WelogramSocialSession {
     static void login(Context context, int account, LoginResult result) {
         long id = UserConfig.getInstance(account).getClientUserId();
         if (id <= 0) {
-            result.complete(false);
+            result.complete(LoginStatus.NO_ACCOUNT);
             return;
         }
         pending = new PendingLogin(id, result);
@@ -72,7 +76,9 @@ final class WelogramSocialSession {
         }
         PendingLogin login = pending;
         pending = null;
-        if (login == null || SystemClock.elapsedRealtime() - login.startedAt > LOGIN_TTL_MS) {
+        if (login == null) return true;
+        if (SystemClock.elapsedRealtime() - login.startedAt > LOGIN_TTL_MS) {
+            login.result.complete(LoginStatus.SESSION_EXPIRED);
             return true;
         }
         try {
@@ -80,11 +86,11 @@ final class WelogramSocialSession {
                 authenticate(login, data.getIdToken());
                 return Unit.INSTANCE;
             }, error -> {
-                login.result.complete(false);
+                login.result.complete(LoginStatus.AUTHORIZATION_FAILED);
                 return Unit.INSTANCE;
             });
         } catch (RuntimeException ignored) {
-            login.result.complete(false);
+            login.result.complete(LoginStatus.AUTHORIZATION_FAILED);
         }
         return true;
     }
@@ -92,29 +98,40 @@ final class WelogramSocialSession {
     private static void authenticate(PendingLogin login, String token) {
         Utilities.externalNetworkQueue.postRunnable(() -> {
             Session session = null;
+            LoginStatus outcome = LoginStatus.VALIDATION_FAILED;
             try {
                 JSONObject response = request(token, false, "social:viewer", new JSONObject());
                 JSONObject author = response.optJSONObject("value");
-                if ("success".equals(response.optString("status")) && author != null
-                        && Long.toString(login.userId).equals(author.optString("telegramId"))) {
+                if ("success".equals(response.optString("status")) && author != null) {
                     String[] segments = token.split("\\.", -1);
                     if (segments.length == 3) {
                         byte[] decoded = Base64.decode(segments[1], Base64.URL_SAFE | Base64.NO_WRAP);
-                        long expires = new JSONObject(new String(decoded, StandardCharsets.UTF_8)).getLong("exp");
-                        if (expires > System.currentTimeMillis() / 1000) {
-                            session = new Session(token, expires);
+                        JSONObject claims = new JSONObject(new String(decoded, StandardCharsets.UTF_8));
+                        long expires = claims.getLong("exp");
+                        // Convex has already verified this token before returning the viewer.
+                        String telegramId = author.optString("telegramId", claims.optString("id", ""));
+                        if (expires <= System.currentTimeMillis() / 1000) {
+                            outcome = LoginStatus.SESSION_EXPIRED;
+                        } else if (telegramId.matches("[1-9][0-9]{0,18}")) {
+                            if (Long.toString(login.userId).equals(telegramId)) {
+                                session = new Session(token, expires);
+                                outcome = LoginStatus.SUCCESS;
+                            } else {
+                                outcome = LoginStatus.ACCOUNT_MISMATCH;
+                            }
                         }
                     }
                 }
             } catch (Exception ignored) {
-                // Authentication failures are reported without exposing the ID token.
+                // The caller displays a validation error without exposing the ID token.
             }
             Session validated = session;
+            LoginStatus result = outcome;
             AndroidUtilities.runOnUIThread(() -> {
                 if (validated != null) {
                     sessions.put(login.userId, validated);
                 }
-                login.result.complete(validated != null);
+                login.result.complete(result);
             });
         });
     }
