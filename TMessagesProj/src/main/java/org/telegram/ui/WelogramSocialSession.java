@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.login.TelegramLogin;
 import org.telegram.messenger.AndroidUtilities;
@@ -109,30 +110,45 @@ public final class WelogramSocialSession {
         return true;
     }
 
+    private static JSONObject parseLoginToken(String token) throws JSONException {
+        if (token == null || !token.matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")) {
+            throw new IllegalArgumentException("Expected a compact JWT");
+        }
+        String[] segments = token.split("\\.", -1);
+        int flags = Base64.URL_SAFE | Base64.NO_WRAP;
+        new JSONObject(new String(Base64.decode(segments[0], flags), StandardCharsets.UTF_8));
+        Base64.decode(segments[2], flags);
+        return new JSONObject(new String(Base64.decode(segments[1], flags), StandardCharsets.UTF_8));
+    }
+
     private static void authenticate(PendingLogin login, String token) {
         Utilities.externalNetworkQueue.postRunnable(() -> {
+            JSONObject claims;
+            try {
+                claims = parseLoginToken(token);
+            } catch (IllegalArgumentException | JSONException error) {
+                Log.w(LOGIN_LOG_TAG, "Telegram returned a malformed login token");
+                AndroidUtilities.runOnUIThread(() -> login.result.complete(LoginStatus.AUTHORIZATION_FAILED));
+                return;
+            }
+
             Session session = null;
             LoginStatus outcome = LoginStatus.VALIDATION_FAILED;
             try {
                 JSONObject response = request(token, false, "social:viewer", new JSONObject());
                 JSONObject author = response.optJSONObject("value");
                 if ("success".equals(response.optString("status")) && author != null) {
-                    String[] segments = token.split("\\.", -1);
-                    if (segments.length == 3) {
-                        byte[] decoded = Base64.decode(segments[1], Base64.URL_SAFE | Base64.NO_WRAP);
-                        JSONObject claims = new JSONObject(new String(decoded, StandardCharsets.UTF_8));
-                        long expires = claims.getLong("exp");
-                        // Convex has already verified this token before returning the viewer.
-                        String telegramId = author.optString("telegramId", claims.optString("id", ""));
-                        if (expires <= System.currentTimeMillis() / 1000) {
-                            outcome = LoginStatus.SESSION_EXPIRED;
-                        } else if (telegramId.matches("[1-9][0-9]{0,18}")) {
-                            if (Long.toString(login.userId).equals(telegramId)) {
-                                session = new Session(token, expires);
-                                outcome = LoginStatus.SUCCESS;
-                            } else {
-                                outcome = LoginStatus.ACCOUNT_MISMATCH;
-                            }
+                    long expires = claims.getLong("exp");
+                    // Convex has already verified this token before returning the viewer.
+                    String telegramId = author.optString("telegramId", claims.optString("id", ""));
+                    if (expires <= System.currentTimeMillis() / 1000) {
+                        outcome = LoginStatus.SESSION_EXPIRED;
+                    } else if (telegramId.matches("[1-9][0-9]{0,18}")) {
+                        if (Long.toString(login.userId).equals(telegramId)) {
+                            session = new Session(token, expires);
+                            outcome = LoginStatus.SUCCESS;
+                        } else {
+                            outcome = LoginStatus.ACCOUNT_MISMATCH;
                         }
                     }
                 }
