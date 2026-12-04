@@ -1,8 +1,11 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.util.Log;
 
@@ -10,6 +13,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.login.TelegramLogin;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 
@@ -23,10 +27,17 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
 
 import kotlin.Unit;
@@ -40,6 +51,8 @@ public final class WelogramSocialSession {
     private static final String MEDIA_ENDPOINT = "https://curious-magpie-309.convex.site/feed/media";
     private static final long LOGIN_TTL_MS = 10 * 60 * 1000L;
     private static final Map<Long, Session> sessions = new HashMap<>();
+    private static final Set<Long> restoredSessions = new HashSet<>();
+    private static final String SESSION_KEY_ALIAS = "welogram.feed.session";
     private static PendingLogin pending;
 
     interface Result {
@@ -169,6 +182,8 @@ public final class WelogramSocialSession {
             AndroidUtilities.runOnUIThread(() -> {
                 if (validated != null) {
                     sessions.put(login.userId, validated);
+                    restoredSessions.add(login.userId);
+                    Utilities.externalNetworkQueue.postRunnable(() -> saveSession(login.userId, validated));
                 }
                 login.result.complete(result);
             });
@@ -177,12 +192,78 @@ public final class WelogramSocialSession {
 
     static boolean isSignedIn(int account) {
         long userId = UserConfig.getInstance(account).getClientUserId();
+        if (userId <= 0) return false;
+        if (restoredSessions.add(userId)) {
+            Session restored = restoreSession(userId);
+            if (restored != null) sessions.put(userId, restored);
+        }
         Session session = sessions.get(userId);
         if (session != null && session.expires > System.currentTimeMillis() / 1000 + 5) {
             return true;
         }
-        sessions.remove(userId);
+        if (sessions.remove(userId) != null) {
+            Utilities.externalNetworkQueue.postRunnable(() -> sessionPreferences().edit().remove(Long.toString(userId)).apply());
+        }
         return false;
+    }
+
+    private static SharedPreferences sessionPreferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("welogram-feed-sessions", Context.MODE_PRIVATE);
+    }
+
+    private static SecretKey sessionKey(boolean create) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        SecretKey key = (SecretKey) keyStore.getKey(SESSION_KEY_ALIAS, null);
+        if (key != null || !create) return key;
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(SESSION_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build());
+        return generator.generateKey();
+    }
+
+    private static void saveSession(long userId, Session session) {
+        String id = Long.toString(userId);
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, sessionKey(true));
+            cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
+            byte[] payload = new JSONObject().put("token", session.token).put("expires", session.expires)
+                    .toString().getBytes(StandardCharsets.UTF_8);
+            String record = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
+                    + Base64.encodeToString(cipher.doFinal(payload), Base64.NO_WRAP);
+            sessionPreferences().edit().putString(id, record).apply();
+        } catch (Exception error) {
+            Log.w(LOGIN_LOG_TAG, "Could not persist the Feed session: " + error.getClass().getSimpleName());
+        }
+    }
+
+    private static Session restoreSession(long userId) {
+        String id = Long.toString(userId);
+        String record = sessionPreferences().getString(id, null);
+        if (record == null) return null;
+        try {
+            SecretKey key = sessionKey(false);
+            String[] parts = record.split(":", 2);
+            if (key != null && parts.length == 2) {
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+                cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
+                JSONObject payload = new JSONObject(new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)),
+                        StandardCharsets.UTF_8));
+                long expires = payload.getLong("expires");
+                if (expires > System.currentTimeMillis() / 1000 + 5) {
+                    return new Session(payload.getString("token"), expires);
+                }
+            }
+        } catch (Exception error) {
+            Log.w(LOGIN_LOG_TAG, "Could not restore the Feed session: " + error.getClass().getSimpleName());
+        }
+        sessionPreferences().edit().remove(id).apply();
+        return null;
     }
 
     static void call(int account, boolean mutation, String path, JSONObject args, Result result) {

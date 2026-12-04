@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramTimelineAll">Tudo</string>
+    <string name="WeloGramTimelineChannels">Canais</string>
+    <string name="WeloGramTimelineCommunity">Comunidade</string>
+    <string name="WeloGramTimelineHideChannel">Ocultar canal do Feed</string>
+    <string name="WeloGramTimelineRestoreChannels">Mostrar canais ocultos</string>
+</resources>

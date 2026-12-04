@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
+import android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -35,9 +36,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.WeloGramBadges;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -47,13 +53,16 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class WelogramSocialActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate {
     private static final int PICK_MEDIA = 19741;
+    private enum FeedFilter { ALL, CHANNELS, COMMUNITY }
     private static final String[] REACTIONS = {"❤️", "👍", "🔥", "🥰", "👏", "😁", "🤔", "😱", "😢", "🎉"};
     private static WeakReference<WelogramSocialActivity> mediaPicker;
     private final boolean mainTab;
@@ -66,6 +75,10 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     private final Map<Long, ListenerRegistration> badgeListeners = new HashMap<>();
     private Context context;
     private LinearLayout content;
+    private LinearLayout timeline;
+    private ActionBarMenuItem publishButton;
+    private FeedFilter filter = FeedFilter.ALL;
+    private final List<TimelineCard> timelineCards = new ArrayList<>();
     private ScrollView scroll;
     private String postId;
     private String cursor;
@@ -87,6 +100,8 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         this.context = context;
         actionBar.setTitle(label(postId == null ? R.string.WeloGramSocialTitle : R.string.WeloGramSocialComments));
         updateBackButton();
+        publishButton = actionBar.createMenu().addItem(2, R.drawable.msg_add);
+        publishButton.setContentDescription(label(R.string.WeloGramSocialPublish));
         actionBar.createMenu().addItem(1, R.drawable.msg_download).setContentDescription(label(R.string.WeloGramFeedRefresh));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -97,6 +112,14 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
                     finishFragment();
                 } else if (id == 1) {
                     refresh();
+                } else if (id == 2) {
+                    if (WelogramSocialSession.isSignedIn(currentAccount)) {
+                        composePost();
+                    } else {
+                        signIn(() -> {
+                            if (postId == null && filter != FeedFilter.CHANNELS) composePost();
+                        });
+                    }
                 }
             }
         });
@@ -115,6 +138,13 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             params.topMargin = ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight;
             root.addView(scroll, params);
+            actionBar.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int height = bottom - top;
+                if (height > 0 && params.topMargin != height) {
+                    params.topMargin = height;
+                    scroll.setLayoutParams(params);
+                }
+            });
             ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
                 int bottom = AndroidUtilities.getDefaultWindowInsets(insets, false).bottom;
                 content.setPadding(dp(16), dp(12), dp(16),
@@ -190,23 +220,151 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         badgeViews.clear();
         badgeVisibility.clear();
         content.removeAllViews();
+        timelineCards.clear();
         scroll.scrollTo(0, 0);
-        if (!WelogramSocialSession.isSignedIn(currentAccount)) {
+        boolean showCommunity = postId != null || filter != FeedFilter.CHANNELS;
+        publishButton.setVisibility(postId == null && showCommunity ? View.VISIBLE : View.GONE);
+        if (postId == null) addFeedFilters();
+        boolean signedIn = showCommunity && WelogramSocialSession.isSignedIn(currentAccount);
+        if (showCommunity && !signedIn && (postId != null || filter == FeedFilter.COMMUNITY)) {
             addNotice(R.string.WeloGramSocialLoginInfo);
             content.addView(action(R.string.WeloGramSocialLogin, this::signIn));
-        } else {
-            content.addView(action(postId == null ? R.string.WeloGramSocialPublish : R.string.WeloGramSocialComment,
-                    () -> compose(postId == null ? "social:publish" : "social:comment", postId)));
+        } else if (postId != null && signedIn) {
+            content.addView(action(R.string.WeloGramSocialComment, () -> compose("social:comment", postId)));
         }
-        loadPage();
+
+        timeline = new LinearLayout(context);
+        timeline.setOrientation(LinearLayout.VERTICAL);
+        content.addView(timeline);
+        if (postId == null && filter != FeedFilter.COMMUNITY) loadChannelPosts();
+        if (showCommunity) loadPage();
+    }
+
+    private void addFeedFilters() {
+        LinearLayout filters = new LinearLayout(context);
+        addFeedFilter(filters, FeedFilter.ALL, R.string.WeloGramTimelineAll);
+        addFeedFilter(filters, FeedFilter.CHANNELS, R.string.WeloGramTimelineChannels);
+        addFeedFilter(filters, FeedFilter.COMMUNITY, R.string.WeloGramTimelineCommunity);
+        content.addView(filters);
+        if (filter == FeedFilter.CHANNELS && WelogramFeedActivity.hasHiddenChannels(currentAccount)) {
+            content.addView(action(R.string.WeloGramTimelineRestoreChannels, () -> {
+                WelogramFeedActivity.clearHiddenChannels(currentAccount);
+                refresh();
+            }));
+        }
+    }
+
+    private void addFeedFilter(LinearLayout row, FeedFilter value, int title) {
+        TextView button = action(title, () -> {
+            if (filter != value) {
+                filter = value;
+                refresh();
+            }
+        });
+        button.setSelected(filter == value);
+        if (filter == value) button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        row.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+    }
+
+    private void loadChannelPosts() {
+        int requestGeneration = generation;
+        WelogramFeedActivity.loadPosts(this, WelogramFeedActivity.timelineSources(this, currentAccount),
+                () -> !isFinished && requestGeneration == generation, (posts, failed) -> {
+                    if (posts.isEmpty() && (failed > 0 || filter == FeedFilter.CHANNELS)) {
+                        addNotice(failed > 0 ? R.string.WeloGramFeedUnavailable : R.string.WeloGramFeedNoPosts);
+                    } else if (failed > 0) {
+                        addNotice(R.string.WeloGramFeedPartial);
+                    }
+                    Map<String, List<WelogramFeedActivity.Post>> groups = new LinkedHashMap<>();
+                    for (WelogramFeedActivity.Post post : posts) {
+                        long group = post.message.grouped_id;
+                        String key = post.channelId + (group == 0 ? ":message:" + post.message.id : ":album:" + group);
+                        groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(post);
+                    }
+                    for (List<WelogramFeedActivity.Post> group : groups.values()) addChannelCard(group);
+                    sortTimeline();
+                });
+    }
+
+    private void addChannelCard(List<WelogramFeedActivity.Post> posts) {
+        WelogramFeedActivity.Post post = posts.get(0);
+        LinearLayout card = createCard(post.message.date * 1000L);
+        TextView title = text(post.title, 16, Theme.key_windowBackgroundWhiteBlackText);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        card.addView(title);
+        card.addView(text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                .format(new Date(post.message.date * 1000L)), 12, Theme.key_windowBackgroundWhiteGrayText));
+        for (WelogramFeedActivity.Post item : posts) {
+            if (!TextUtils.isEmpty(item.message.message)) {
+                TextView body = text(item.message.message, 16, Theme.key_windowBackgroundWhiteBlackText);
+                body.setPadding(0, dp(7), 0, dp(7));
+                card.addView(body);
+            }
+            addChannelMedia(card, item);
+        }
+        LinearLayout actions = new LinearLayout(context);
+        addPostAction(actions, R.drawable.msg_arrow_forward, R.string.WeloGramFeedOriginal, () -> openChannelPost(post));
+        addPostAction(actions, R.drawable.msg_edit, R.string.WeloGramTimelineHideChannel, () ->
+                showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                        .setTitle(label(R.string.WeloGramTimelineHideChannel))
+                        .setMessage(post.title)
+                        .setPositiveButton(label(R.string.WeloGramTimelineHideChannel), (dialog, which) -> {
+                            WelogramFeedActivity.setChannelHidden(currentAccount, post.channelId, true);
+                            refresh();
+                        })
+                        .setNegativeButton(context.getString(android.R.string.cancel), null)
+                        .create()));
+        card.addView(actions);
+    }
+
+    private void addChannelMedia(LinearLayout card, WelogramFeedActivity.Post post) {
+        TLRPC.MessageMedia media = MessageObject.getMedia(post.message);
+        if (media == null) return;
+        ImageLocation location = null;
+        boolean video = MessageObject.isVideoMessage(post.message);
+        if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null) {
+            location = ImageLocation.getForPhoto(FileLoader.getClosestPhotoSizeWithSize(media.photo.sizes, 640), media.photo);
+        } else if (video && media.document != null) {
+            location = ImageLocation.getForDocument(FileLoader.getClosestPhotoSizeWithSize(media.document.thumbs, 640), media.document);
+        }
+        if (location != null) {
+            BackupImageView preview = new BackupImageView(context);
+            preview.getImageReceiver().setCurrentAccount(currentAccount);
+            preview.getImageReceiver().setAspectFit(true);
+            preview.setImage(location, "320_200", (android.graphics.drawable.Drawable) null, post.message);
+            preview.setContentDescription(label(video ? R.string.WeloGramSocialPlayVideo : R.string.WeloGramSocialImage));
+            preview.setOnClickListener(view -> openChannelPost(post));
+            card.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160)));
+        } else if (video) {
+            card.addView(action(R.string.WeloGramSocialPlayVideo, () -> openChannelPost(post)));
+        }
+    }
+
+    private void openChannelPost(WelogramFeedActivity.Post post) {
+        Bundle args = new Bundle();
+        args.putLong("chat_id", post.channelId);
+        args.putInt("message_id", post.message.id);
+        if (getMessagesController().checkCanOpenChat(args, this)) presentFragment(new ChatActivity(args));
+    }
+
+    private void sortTimeline() {
+        if (postId != null || filter != FeedFilter.ALL) return;
+        timelineCards.sort(Comparator.comparingLong((TimelineCard card) -> card.date).reversed());
+        timeline.removeAllViews();
+        for (TimelineCard card : timelineCards) timeline.addView(card.view);
     }
 
     private void signIn() {
+        signIn(null);
+    }
+
+    private void signIn(Runnable onSuccess) {
         WelogramSocialSession.login(context, currentAccount, status -> {
             if (isFinished) return;
             switch (status) {
                 case SUCCESS:
                     refresh();
+                    if (onSuccess != null) onSuccess.run();
                     break;
                 case NO_ACCOUNT:
                     notice(R.string.WeloGramSocialLoginNoAccount);
@@ -245,13 +403,14 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
             JSONObject result = response.optJSONObject("value");
             JSONArray page = result.optJSONArray("page");
             if (page == null || page.length() == 0) {
-                if (cursor == null) addNotice(R.string.WeloGramSocialEmpty);
+                if (cursor == null && (postId != null || filter == FeedFilter.COMMUNITY)) addNotice(R.string.WeloGramSocialEmpty);
             } else {
                 for (int i = 0; i < page.length(); i++) {
                     JSONObject entry = page.optJSONObject(i);
                     if (entry != null) addEntry(entry);
                 }
             }
+            sortTimeline();
             cursor = result.optBoolean("isDone", true) ? null : result.optString("continueCursor", null);
             if (!TextUtils.isEmpty(cursor)) {
                 TextView more = action(R.string.WeloGramSocialMore, null);
@@ -265,14 +424,20 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         });
     }
 
-    private void addEntry(JSONObject entry) {
+    private LinearLayout createCard(long date) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(12), dp(14), dp(10));
         card.setBackground(Theme.createRoundRectDrawable(dp(16), getThemedColor(Theme.key_windowBackgroundWhite)));
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardParams.bottomMargin = dp(10);
-        content.addView(card, cardParams);
+        timeline.addView(card, cardParams);
+        if (postId == null && filter == FeedFilter.ALL) timelineCards.add(new TimelineCard(date, card));
+        return card;
+    }
+
+    private void addEntry(JSONObject entry) {
+        LinearLayout card = createCard(entry.optLong("createdAt"));
         if ("repost".equals(entry.optString("kind"))) {
             card.addView(text(label(R.string.WeloGramSocialReposted), 12, Theme.key_windowBackgroundWhiteGrayText));
         } else if ("quote".equals(entry.optString("kind"))) {
@@ -307,19 +472,19 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
             if (!id.isEmpty()) {
                 LinearLayout actions = new LinearLayout(context);
                 actions.setOrientation(LinearLayout.HORIZONTAL);
-                addPostAction(actions, R.string.WeloGramSocialComments, () -> {
+                addPostAction(actions, R.drawable.msg_discussion, R.string.WeloGramSocialComments, () -> {
                     postId = id;
                     updateBackButton();
                     actionBar.setTitle(label(R.string.WeloGramSocialComments));
                     refresh();
                 });
                 if (WelogramSocialSession.isSignedIn(currentAccount)) {
-                    addPostAction(actions, R.string.WeloGramSocialRepost, () ->
+                    addPostAction(actions, R.drawable.msg_forward, R.string.WeloGramSocialRepost, () ->
                             mutate("social:repost", data("postId", id)));
-                    addPostAction(actions, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
+                    addPostAction(actions, R.drawable.msg_edit, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
                 }
+                addReactions(card, actions, id, entry);
                 card.addView(actions);
-                addReactions(card, id, entry);
             }
         }
     }
@@ -372,15 +537,11 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         }
     }
 
-    private void addReactions(LinearLayout card, String id, JSONObject initial) {
+    private void addReactions(LinearLayout card, LinearLayout actions, String id, JSONObject initial) {
         TextView summary = text("", 15, Theme.key_windowBackgroundWhiteGrayText);
         card.addView(summary);
-        LinearLayout buttons = new LinearLayout(context);
-        TextView like = action(R.string.WeloGramSocialLike, null);
-        TextView picker = action(R.string.WeloGramSocialReact, null);
-        buttons.addView(like, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        buttons.addView(picker, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        card.addView(buttons);
+        ImageView like = addPostAction(actions, R.drawable.msg_input_like, R.string.WeloGramSocialLike, null);
+        ImageView picker = addPostAction(actions, R.drawable.msg_add, R.string.WeloGramSocialReact, null);
 
         WelogramSocialSession.Result render = state -> {
             JSONArray counts = state.optJSONArray("reactions");
@@ -396,7 +557,9 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
             summary.setText(line);
             summary.setVisibility(line.length() == 0 ? View.GONE : View.VISIBLE);
             String current = state.isNull("myReaction") ? "" : state.optString("myReaction");
-            like.setText(label(REACTIONS[0].equals(current) ? R.string.WeloGramSocialUnlike : R.string.WeloGramSocialLike));
+            boolean liked = REACTIONS[0].equals(current);
+            like.setColorFilter(getThemedColor(liked ? Theme.key_windowBackgroundWhiteBlueText4 : Theme.key_windowBackgroundWhiteGrayText));
+            like.setContentDescription(label(liked ? R.string.WeloGramSocialUnlike : R.string.WeloGramSocialLike));
             like.setOnClickListener(view -> sendReaction(id, REACTIONS[0], current, like, picker, summary));
             picker.setOnClickListener(view -> {
                 if (!WelogramSocialSession.isSignedIn(currentAccount)) {
@@ -414,7 +577,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         render.complete(initial);
     }
 
-    private void sendReaction(String id, String emoji, String current, TextView like, TextView picker, TextView summary) {
+    private void sendReaction(String id, String emoji, String current, ImageView like, ImageView picker, TextView summary) {
         if (!WelogramSocialSession.isSignedIn(currentAccount)) {
             signIn();
             return;
@@ -512,6 +675,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     }
 
     private void composePost() {
+        if (postComposer != null || getParentActivity() == null) return;
         EditText input = new EditText(context);
         input.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         input.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
@@ -653,8 +817,27 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         return value != null && "success".equals(value.optString("status"));
     }
 
-    private void addPostAction(LinearLayout row, int id, Runnable callback) {
-        row.addView(action(id, callback), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    private ImageView addPostAction(LinearLayout row, int icon, int labelId, Runnable callback) {
+        ImageView button = new ImageView(context);
+        button.setImageResource(icon);
+        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        button.setPadding(dp(10), dp(12), dp(10), dp(12));
+        button.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        button.setContentDescription(label(labelId));
+        button.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
+        if (callback != null) button.setOnClickListener(view -> callback.run());
+        row.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+        return button;
+    }
+
+    private static final class TimelineCard {
+        final long date;
+        final View view;
+
+        TimelineCard(long date, View view) {
+            this.date = date;
+            this.view = view;
+        }
     }
 
     private TextView action(int id, Runnable callback) {

@@ -20,6 +20,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -31,13 +32,17 @@ import org.telegram.ui.ActionBar.Theme;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 public final class WelogramFeedActivity extends BaseFragment {
     private static final int MAX_SOURCES = 10;
@@ -169,39 +174,103 @@ public final class WelogramFeedActivity extends BaseFragment {
         }
 
         showStatus(R.string.WeloGramFeedLoading);
-        Batch batch = new Batch(generation, selected.size());
+        loadPosts(this, selected, () -> !isFinished && generation == requestGeneration, (posts, failed) -> {
+            content.removeAllViews();
+            if (posts.isEmpty()) {
+                showStatus(failed > 0 ? R.string.WeloGramFeedUnavailable : R.string.WeloGramFeedNoPosts);
+                return;
+            }
+            if (failed > 0) showStatus(R.string.WeloGramFeedPartial);
+            for (Post post : posts) addPost(post);
+            startBadgeListeners();
+        });
+    }
+
+    static Map<Long, String> timelineSources(BaseFragment fragment, int account) {
+        Map<Long, String> result = sources(account);
+        for (TLRPC.Dialog dialog : fragment.getMessagesController().getAllDialogs()) {
+            if (result.size() >= 20) break;
+            if (!(dialog instanceof TLRPC.TL_dialog) || dialog.id >= 0) continue;
+            TLRPC.Chat chat = fragment.getMessagesController().getChat(-dialog.id);
+            if (chat != null && chat.broadcast && !ChatObject.isNotInChat(chat)) {
+                result.putIfAbsent(chat.id, "");
+            }
+        }
+        Set<String> hidden = preferences().getStringSet(hiddenKey(account), Collections.emptySet());
+        result.keySet().removeIf(id -> hidden.contains(Long.toString(id)));
+        return result;
+    }
+
+    private static String hiddenKey(int account) {
+        return "hidden_" + UserConfig.getInstance(account).getClientUserId();
+    }
+
+    static void setChannelHidden(int account, long channelId, boolean hidden) {
+        String key = hiddenKey(account);
+        Set<String> ids = new HashSet<>(preferences().getStringSet(key, Collections.emptySet()));
+        if (hidden) ids.add(Long.toString(channelId));
+        else ids.remove(Long.toString(channelId));
+        preferences().edit().putStringSet(key, ids).apply();
+    }
+
+    static boolean hasHiddenChannels(int account) {
+        return !preferences().getStringSet(hiddenKey(account), Collections.emptySet()).isEmpty();
+    }
+
+    static void clearHiddenChannels(int account) {
+        preferences().edit().remove(hiddenKey(account)).apply();
+    }
+
+    interface PostsLoaded {
+        void onLoaded(List<Post> posts, int failed);
+    }
+
+    static void loadPosts(BaseFragment fragment, Map<Long, String> selected,
+                          BooleanSupplier current, PostsLoaded onLoaded) {
+        if (selected.isEmpty()) {
+            onLoaded.onLoaded(Collections.emptyList(), 0);
+            return;
+        }
+        Batch batch = new Batch(selected.size());
+        Runnable finishSource = () -> {
+            if (--batch.remaining != 0 || !current.getAsBoolean()) return;
+            batch.posts.sort(Comparator.comparingInt((Post post) -> post.message.date).reversed());
+            onLoaded.onLoaded(batch.posts, batch.failed);
+        };
         for (Map.Entry<Long, String> source : selected.entrySet()) {
             long channelId = source.getKey();
-            TLRPC.Chat cached = getMessagesController().getChat(channelId);
-            if (cached != null && !cached.min && cached.broadcast && cached.access_hash != 0) {
-                loadHistory(batch, cached);
-            } else {
-                getMessagesController().getUserNameResolver().resolve(source.getValue(), null, true, peerId -> {
-                    if (!isCurrent(batch)) {
-                        return;
+            TLRPC.Chat cached = fragment.getMessagesController().getChat(channelId);
+            if (canRead(cached)) {
+                loadHistory(fragment, batch, cached, current, finishSource);
+            } else if (!TextUtils.isEmpty(source.getValue())) {
+                fragment.getMessagesController().getUserNameResolver().resolve(source.getValue(), null, true, peerId -> {
+                    if (!current.getAsBoolean()) return;
+                    TLRPC.Chat channel = fragment.getMessagesController().getChat(channelId);
+                    if (peerId != null && peerId == -channelId && canRead(channel)) {
+                        loadHistory(fragment, batch, channel, current, finishSource);
+                    } else {
+                        batch.failed++;
+                        finishSource.run();
                     }
-                    if (peerId != null && peerId == -channelId) {
-                        TLRPC.Chat channel = getMessagesController().getChat(channelId);
-                        if (channel != null && channel.broadcast && !channel.min && channel.access_hash != 0) {
-                            loadHistory(batch, channel);
-                            return;
-                        }
-                    }
-                    batch.failed++;
-                    finishSource(batch);
                 });
+            } else {
+                batch.failed++;
+                finishSource.run();
             }
         }
     }
 
-    private void loadHistory(Batch batch, TLRPC.Chat channel) {
+    private static boolean canRead(TLRPC.Chat channel) {
+        return channel != null && !channel.min && channel.broadcast && channel.access_hash != 0;
+    }
+
+    private static void loadHistory(BaseFragment fragment, Batch batch, TLRPC.Chat channel,
+                                    BooleanSupplier current, Runnable finishSource) {
         TLRPC.TL_messages_getHistory request = new TLRPC.TL_messages_getHistory();
-        request.peer = getMessagesController().getInputPeer(-channel.id);
+        request.peer = fragment.getMessagesController().getInputPeer(-channel.id);
         request.limit = POSTS_PER_CHANNEL;
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!isCurrent(batch)) {
-                return;
-            }
+        int requestId = fragment.getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!current.getAsBoolean()) return;
             if (response instanceof TLRPC.messages_Messages) {
                 for (TLRPC.Message message : ((TLRPC.messages_Messages) response).messages) {
                     if (message instanceof TLRPC.TL_message && message.id > 0 && message.date > 0) {
@@ -211,32 +280,9 @@ public final class WelogramFeedActivity extends BaseFragment {
             } else {
                 batch.failed++;
             }
-            finishSource(batch);
+            finishSource.run();
         }));
-        getConnectionsManager().bindRequestToGuid(requestId, classGuid);
-    }
-
-    private boolean isCurrent(Batch batch) {
-        return !isFinished && batch.generation == requestGeneration;
-    }
-
-    private void finishSource(Batch batch) {
-        if (--batch.remaining != 0 || !isCurrent(batch)) {
-            return;
-        }
-        content.removeAllViews();
-        if (batch.posts.isEmpty()) {
-            showStatus(batch.failed > 0 ? R.string.WeloGramFeedUnavailable : R.string.WeloGramFeedNoPosts);
-            return;
-        }
-        batch.posts.sort(Comparator.comparingInt((Post post) -> post.message.date).reversed());
-        if (batch.failed > 0) {
-            showStatus(R.string.WeloGramFeedPartial);
-        }
-        for (Post post : batch.posts) {
-            addPost(post);
-        }
-        startBadgeListeners();
+        fragment.getConnectionsManager().bindRequestToGuid(requestId, fragment.getClassGuid());
     }
 
     private void startBadgeListeners() {
@@ -323,18 +369,16 @@ public final class WelogramFeedActivity extends BaseFragment {
     }
 
     private static final class Batch {
-        final int generation;
         final ArrayList<Post> posts = new ArrayList<>();
         int remaining;
         int failed;
 
-        Batch(int generation, int remaining) {
-            this.generation = generation;
+        Batch(int remaining) {
             this.remaining = remaining;
         }
     }
 
-    private static final class Post {
+    static final class Post {
         final long channelId;
         final String title;
         final TLRPC.Message message;
