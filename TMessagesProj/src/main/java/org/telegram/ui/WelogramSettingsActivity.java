@@ -16,8 +16,10 @@ import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.Source;
 
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
 import org.telegram.messenger.WeloGramBadges;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -26,7 +28,12 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class WelogramSettingsActivity extends BaseFragment {
     private final FirebaseAuth auth = FirebaseAuth.getInstance();
@@ -39,9 +46,13 @@ public class WelogramSettingsActivity extends BaseFragment {
     private boolean working;
     private int permissionCheck;
 
+    public WelogramSettingsActivity(int account) {
+        currentAccount = account;
+    }
+
     @Override
     public View createView(Context context) {
-        actionBar.setTitle(getString(R.string.WeloGramSettingsTitle));
+        actionBar.setTitle(welogramString(R.string.WeloGramSettingsTitle));
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -85,7 +96,7 @@ public class WelogramSettingsActivity extends BaseFragment {
 
     private TextCell addAction(LinearLayout parent, int label, Runnable action) {
         TextCell cell = new TextCell(parent.getContext(), 20, false, false, getResourceProvider());
-        cell.setText(getString(label), false);
+        cell.setText(welogramString(label), false);
         cell.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 2));
         cell.setOnClickListener(v -> action.run());
         parent.addView(cell, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
@@ -96,7 +107,7 @@ public class WelogramSettingsActivity extends BaseFragment {
         if (status == null || isFinished) {
             return;
         }
-        status.setText(getString(statusText));
+        status.setText(welogramString(statusText));
         boolean signedIn = auth.getCurrentUser() != null;
         signIn.setVisibility(signedIn ? View.GONE : View.VISIBLE);
         signOut.setVisibility(signedIn ? View.VISIBLE : View.GONE);
@@ -139,7 +150,7 @@ public class WelogramSettingsActivity extends BaseFragment {
         EditText email = addField(form, R.string.WeloGramAdminEmail, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password = addField(form, R.string.WeloGramAdminPassword, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         showDialog(new AlertDialog.Builder(context, getResourceProvider())
-                .setTitle(getString(R.string.WeloGramAdminSignIn))
+                .setTitle(welogramString(R.string.WeloGramAdminSignIn))
                 .setView(form)
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .setPositiveButton(getString(R.string.OK), (dialog, button) -> {
@@ -166,10 +177,10 @@ public class WelogramSettingsActivity extends BaseFragment {
         if (!admin || working || getParentActivity() == null) {
             return;
         }
-        String[] labels = {getString(R.string.WeloGramPeerUser), getString(R.string.WeloGramPeerGroup), getString(R.string.WeloGramPeerChannel)};
+        String[] labels = {welogramString(R.string.WeloGramPeerUser), welogramString(R.string.WeloGramPeerGroup), welogramString(R.string.WeloGramPeerChannel)};
         String[] types = {"user", "chat", "channel"};
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle(getString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
+                .setTitle(welogramString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
                 .setItems(labels, (dialog, index) -> showBadgeForm(types[index], remove))
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .create());
@@ -183,11 +194,12 @@ public class WelogramSettingsActivity extends BaseFragment {
         LinearLayout form = newForm(context);
         EditText peerId = addField(form, R.string.WeloGramPeerId, InputType.TYPE_CLASS_NUMBER);
         EditText description = remove ? null : addField(form, R.string.WeloGramBadgeDescription, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText related = remove ? null : addField(form, R.string.WeloGramBadgeRelatedHint, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         showDialog(new AlertDialog.Builder(context, getResourceProvider())
-                .setTitle(getString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
+                .setTitle(welogramString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
                 .setView(form)
                 .setNegativeButton(getString(R.string.Cancel), null)
-                .setPositiveButton(getString(R.string.OK), (dialog, button) -> saveBadge(type, peerId.getText().toString(), description == null ? null : description.getText().toString().trim()))
+                .setPositiveButton(getString(R.string.OK), (dialog, button) -> saveBadge(type, peerId.getText().toString(), description == null ? null : description.getText().toString().trim(), related == null ? "" : related.getText().toString()))
                 .create());
     }
 
@@ -202,14 +214,14 @@ public class WelogramSettingsActivity extends BaseFragment {
         EditText field = new EditText(form.getContext());
         field.setSingleLine(true);
         field.setInputType(inputType);
-        field.setHint(getString(hint));
+        field.setHint(welogramString(hint));
         field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
         form.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return field;
     }
 
-    private void saveBadge(String type, String enteredId, String description) {
+    private void saveBadge(String type, String enteredId, String description, String relatedInput) {
         if (!admin || working) {
             return;
         }
@@ -227,14 +239,68 @@ public class WelogramSettingsActivity extends BaseFragment {
             showMessage(R.string.WeloGramBadgeInvalidDescription);
             return;
         }
+        LinkedHashSet<String> usernames = new LinkedHashSet<>();
+        if (!relatedInput.trim().isEmpty()) {
+            for (String entry : relatedInput.split(",", -1)) {
+                String username = entry.trim().replaceFirst("^@", "");
+                if (!WeloGramBadges.isPublicUsername(username)) {
+                    showMessage(R.string.WeloGramBadgeRelatedInvalid);
+                    return;
+                }
+                usernames.add(username.toLowerCase(Locale.ROOT));
+            }
+            if (usernames.size() > 3) {
+                showMessage(R.string.WeloGramBadgeRelatedInvalid);
+                return;
+            }
+        }
+
         working = true;
         updateActions(R.string.WeloGramAdminSaving);
         DocumentReference badge = WeloGramBadges.badge(type, id);
-        Task<Void> operation = description == null ? badge.delete() : badge.set(Collections.singletonMap("description", description));
+        if (description == null) {
+            finishBadgeWrite(badge.delete(), true);
+        } else {
+            resolveRelatedProfiles(badge, description, new ArrayList<>(usernames), new ArrayList<>());
+        }
+    }
+
+    private void resolveRelatedProfiles(DocumentReference badge, String description, List<String> usernames, List<Map<String, Object>> profiles) {
+        if (isFinished) {
+            return;
+        }
+        if (profiles.size() == usernames.size()) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("description", description);
+            data.put("verifiedAt", FieldValue.serverTimestamp());
+            data.put("related", profiles);
+            finishBadgeWrite(badge.set(data), false);
+            return;
+        }
+        String username = usernames.get(profiles.size());
+        getMessagesController().getUserNameResolver().resolve(username, null, true, peerId -> {
+            if (isFinished) {
+                return;
+            }
+            if (peerId == null || peerId == 0) {
+                working = false;
+                updateActions(R.string.WeloGramAdminReady);
+                showMessage(R.string.WeloGramBadgeRelatedUnavailable);
+                return;
+            }
+            Map<String, Object> profile = new HashMap<>();
+            profile.put("username", username);
+            profile.put("peerId", peerId);
+            profiles.add(profile);
+            resolveRelatedProfiles(badge, description, usernames, profiles);
+        });
+    }
+
+    private void finishBadgeWrite(Task<Void> operation, boolean remove) {
         operation.addOnCompleteListener(task -> {
             working = false;
             if (task.isSuccessful()) {
-                updateActions(description == null ? R.string.WeloGramBadgeRevoked : R.string.WeloGramBadgeGranted);
+                updateActions(remove ? R.string.WeloGramBadgeRevoked : R.string.WeloGramBadgeGranted);
             } else {
                 checkPermission();
                 showMessage(R.string.WeloGramAdminSaveFailed);
@@ -242,10 +308,14 @@ public class WelogramSettingsActivity extends BaseFragment {
         });
     }
 
+    private static String welogramString(int id) {
+        return ApplicationLoader.applicationContext.getString(id);
+    }
+
     private void showMessage(int text) {
         if (!isFinished && getParentActivity() != null) {
             showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                    .setMessage(getString(text))
+                    .setMessage(welogramString(text))
                     .setPositiveButton(getString(R.string.OK), null)
                     .create());
         }

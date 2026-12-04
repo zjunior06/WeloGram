@@ -7,17 +7,40 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/welogram_badge_admins/$(request.auth.uid)).data.enabled == true;
     }
 
+    function validRelatedProfile(profile) {
+      return profile is map
+        && profile.keys().hasOnly(['username', 'peerId'])
+        && profile.username is string
+        && profile.username.matches('^[a-zA-Z][a-zA-Z0-9_]{0,31}$')
+        && profile.peerId is int
+        && profile.peerId != 0;
+    }
+
+    function validRelatedProfiles(profiles) {
+      return profiles is list
+        && profiles.size() <= 3
+        && (profiles.size() < 1 || validRelatedProfile(profiles[0]))
+        && (profiles.size() < 2 || validRelatedProfile(profiles[1]))
+        && (profiles.size() < 3 || validRelatedProfile(profiles[2]));
+    }
+
     function validWelogramBadge(peer) {
       return peer.matches('^(user|chat|channel):[1-9][0-9]{0,18}$')
-        && request.resource.data.keys().hasOnly(['description'])
+        && request.resource.data.keys().hasOnly(['description', 'verifiedAt', 'related'])
         && request.resource.data.description is string
         && request.resource.data.description.size() > 0
-        && request.resource.data.description.size() <= 240;
+        && request.resource.data.description.size() <= 240
+        && (!request.resource.data.keys().hasAny(['verifiedAt', 'related'])
+          || (request.resource.data.verifiedAt == request.time
+            && validRelatedProfiles(request.resource.data.related)));
     }
 
     match /welogram_badges/{peer} {
       allow get: if true;
-      allow create, update: if canManageWelogramBadges() && validWelogramBadge(peer);
+      allow create: if canManageWelogramBadges() && validWelogramBadge(peer);
+      allow update: if canManageWelogramBadges() && validWelogramBadge(peer)
+        && (!resource.data.keys().hasAny(['verifiedAt'])
+          || request.resource.data.keys().hasAny(['verifiedAt']));
       allow delete: if canManageWelogramBadges();
     }
 

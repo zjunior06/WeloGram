@@ -676,7 +676,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int channelInfoRow;
     private int usernameRow;
     private int welogramBadgeRow = -1;
-    private String welogramBadgeDescription;
+    private WeloGramBadges.Badge welogramBadge;
     private ListenerRegistration welogramBadgeRegistration;
     private int notificationsDividerRow;
     private int notificationsRow;
@@ -4319,11 +4319,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             listView.stopScroll();
             if (position == welogramBadgeRow) {
-                showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
-                        .setTitle(getString(R.string.WeloGramVerified))
-                        .setMessage(welogramBadgeDescription)
-                        .setPositiveButton(getString(R.string.OK), null)
-                        .create());
+                showWeloGramBadgeCard();
             } else if (position == affiliateRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 if (userInfo != null && userInfo.starref_program != null) {
@@ -4531,7 +4527,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 fragment.setInfo(chatInfo);
                 presentFragment(fragment);
             } else if (position == welogramSettingsRow) {
-                presentFragment(new WelogramSettingsActivity());
+                presentFragment(new WelogramSettingsActivity(currentAccount));
             } else if (position == notificationRow) {
                 presentFragment(new NotificationsSettingsActivity());
             } else if (position == privacyRow) {
@@ -10862,11 +10858,59 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private void setWeloGramBadge(String description) {
-        if (!isFinished && !TextUtils.equals(welogramBadgeDescription, description)) {
-            welogramBadgeDescription = description;
+    private void setWeloGramBadge(WeloGramBadges.Badge badge) {
+        if (!isFinished && !java.util.Objects.equals(welogramBadge, badge)) {
+            welogramBadge = badge;
             updateListAnimated(false);
         }
+    }
+
+    private void showWeloGramBadgeCard() {
+        WeloGramBadges.Badge badge = welogramBadge;
+        if (badge == null || getParentActivity() == null) {
+            return;
+        }
+
+        String description = badge.description;
+        if (badge.verifiedAt != null) {
+            String date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(badge.verifiedAt.toDate());
+            description += "\n\n" + ApplicationLoader.applicationContext.getString(R.string.WeloGramBadgeVerifiedAt, date);
+        }
+        AlertDialog.Builder card = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setTitle(ApplicationLoader.applicationContext.getString(R.string.WeloGramVerified))
+                .setMessage(description)
+                .setPositiveButton(getString(R.string.OK), null);
+        if (!badge.related.isEmpty()) {
+            String[] links = new String[badge.related.size()];
+            for (int i = 0; i < links.length; i++) {
+                links[i] = "@" + badge.related.get(i).username;
+            }
+            card.setItems(links, (dialog, position) -> openWeloGramRelatedProfile(badge.related.get(position)));
+        }
+        showDialog(card.create());
+    }
+
+    private void openWeloGramRelatedProfile(WeloGramBadges.RelatedProfile profile) {
+        getMessagesController().getUserNameResolver().resolve(profile.username, null, true, peerId -> {
+            if (isFinished || getParentActivity() == null) {
+                return;
+            }
+            if (peerId == null || peerId != profile.peerId) {
+                showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                        .setMessage(ApplicationLoader.applicationContext.getString(R.string.WeloGramBadgeRelatedUnavailable))
+                        .setPositiveButton(getString(R.string.OK), null)
+                        .create());
+                return;
+            }
+
+            Bundle args = new Bundle();
+            if (peerId > 0) {
+                args.putLong("user_id", peerId);
+            } else {
+                args.putLong("chat_id", -peerId);
+            }
+            presentFragment(new ProfileActivity(args));
+        });
     }
 
     private void updateRowsIds() {
@@ -11140,7 +11184,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
-                if (welogramBadgeDescription != null) {
+                if (welogramBadge != null) {
                     welogramBadgeRow = rowCount++;
                 }
                 if (!isBot && (hasPhone || !hasInfo)) {
@@ -11292,7 +11336,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 sharedMediaRow = rowCount++;
             }
         } else if (chatId != 0) {
-            if (welogramBadgeDescription != null || chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
+            if (welogramBadge != null || chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
                 if (emptyRow < 0 && emptyRow2 < 0) {
                     if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
                         emptyRow2 = rowCount++;
@@ -11304,7 +11348,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (actionsView == null) {
                     infoHeaderRow = rowCount++;
                 }
-                if (welogramBadgeDescription != null) {
+                if (welogramBadge != null) {
                     welogramBadgeRow = rowCount++;
                 }
                 if (chatInfo != null) {
@@ -13960,9 +14004,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                     if (position == welogramSettingsRow) {
-                        textCell.setTextAndIcon(getString(R.string.WeloGramSettingsTitle), R.drawable.welogram_verified, true);
+                        textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramSettingsTitle), R.drawable.welogram_verified, true);
                     } else if (position == welogramBadgeRow) {
-                        textCell.setTextAndIcon(getString(R.string.WeloGramVerified), R.drawable.welogram_verified, false);
+                        textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramVerified), R.drawable.welogram_verified, false);
                     } else if (position == settingsTimerRow) {
                         TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                         String value;

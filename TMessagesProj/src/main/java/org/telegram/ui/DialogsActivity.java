@@ -3447,7 +3447,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
                 if ("com.welogram.app".equals(context.getPackageName())) {
-                    actionBar.setTitle(getString(R.string.WeloGramName), statusDrawable);
+                    actionBar.setTitle(context.getString(R.string.WeloGramName), statusDrawable);
                 } else {
                     logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
                     logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());

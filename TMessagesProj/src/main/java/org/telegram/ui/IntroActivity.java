@@ -158,8 +158,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     public View createView(Context context) {
         boolean welogram = "com.welogram.app".equals(context.getPackageName());
         if (welogram) {
-            titles[0] = LocaleController.getString(R.string.WeloGramName);
-            messages[0] = LocaleController.getString(R.string.WeloGramIntroMessage);
+            titles[0] = context.getString(R.string.WeloGramName);
+            messages[0] = context.getString(R.string.WeloGramIntroMessage);
         } else {
             logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
             logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
