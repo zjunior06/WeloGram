@@ -65,7 +65,7 @@ public final class WelogramSocialSession {
             TelegramLogin.startLogin(context);
         } catch (RuntimeException ignored) {
             pending = null;
-            result.complete(false);
+            result.complete(LoginStatus.AUTHORIZATION_FAILED);
         }
     }
 
