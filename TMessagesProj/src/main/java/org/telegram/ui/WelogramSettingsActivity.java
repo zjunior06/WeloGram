@@ -3,6 +3,7 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -13,15 +14,21 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.AppIconsSelectorCell;
 import org.telegram.ui.Cells.TextCell;
 
 public class WelogramSettingsActivity extends BaseFragment {
+    private boolean shortcutPending;
+    private boolean shortcutUpdates;
     private final WelogramUpdater updater = new WelogramUpdater(this);
 
     public WelogramSettingsActivity(int account) {
@@ -51,6 +58,11 @@ public class WelogramSettingsActivity extends BaseFragment {
 
         addBrandCard(context, content);
 
+        addSection(context, content, R.string.WeloGramFeedTitle);
+        LinearLayout feedCard = addCard(context, content);
+        addAction(context, feedCard, R.string.WeloGramFeedOpen, R.drawable.settings_chat, false,
+                () -> presentFragment(new WelogramFeedActivity(currentAccount)));
+
         addSection(context, content, R.string.WeloGramHubBadges);
         LinearLayout badgeCard = addCard(context, content);
         addAction(context, badgeCard, R.string.WeloGramHubManageBadges, R.drawable.welogram_verified, false,
@@ -66,6 +78,11 @@ public class WelogramSettingsActivity extends BaseFragment {
         appearanceCard.addView(new AppIconsSelectorCell(context, this, currentAccount),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(116)));
 
+        addSection(context, content, R.string.WeloGramShortcutSection);
+        LinearLayout shortcutsCard = addCard(context, content);
+        addAction(context, shortcutsCard, R.string.WeloGramShortcutChooseFolder, R.drawable.settings_folders, false,
+                () -> chooseShortcutFolder(context));
+
         addSection(context, content, R.string.WeloGramHubProject);
         LinearLayout projectCard = addCard(context, content);
         addAction(context, projectCard, R.string.WeloGramUpdateCheck, R.drawable.msg_download, true, updater::check);
@@ -76,6 +93,70 @@ public class WelogramSettingsActivity extends BaseFragment {
 
         fragmentView = scroll;
         return fragmentView;
+    }
+
+    WelogramSettingsActivity openFromShortcut(boolean updates) {
+        shortcutPending = true;
+        shortcutUpdates = updates;
+        return this;
+    }
+
+    @Override
+    public void onBecomeFullyVisible() {
+        super.onBecomeFullyVisible();
+        if (!shortcutPending || getParentActivity() == null) {
+            return;
+        }
+        shortcutPending = false;
+        if (shortcutUpdates) {
+            updater.check();
+        } else {
+            chooseShortcutFolder(getParentActivity());
+        }
+    }
+
+    private static SharedPreferences shortcutSettings() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("welogram-shortcuts", Context.MODE_PRIVATE);
+    }
+
+    private static String folderKey(int account) {
+        return "folder_" + UserConfig.getInstance(account).getClientUserId();
+    }
+
+    static int getShortcutFolder(int account) {
+        int selected = shortcutSettings().getInt(folderKey(account), 0);
+        for (MessagesController.DialogFilter folder : MessagesController.getInstance(account).getDialogFilters()) {
+            if (folder.id == selected && !folder.locked) {
+                return selected;
+            }
+        }
+        return 0;
+    }
+
+    private void chooseShortcutFolder(Context context) {
+        java.util.ArrayList<MessagesController.DialogFilter> folders = new java.util.ArrayList<>();
+        for (MessagesController.DialogFilter folder : getMessagesController().getDialogFilters()) {
+            if (folder.id != 0 && !folder.locked && folder.name != null) {
+                folders.add(folder);
+            }
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(context, getResourceProvider())
+                .setTitle(context.getString(R.string.WeloGramShortcutChooseFolder));
+        if (folders.isEmpty()) {
+            dialog.setMessage(context.getString(R.string.WeloGramShortcutNoFolders))
+                    .setPositiveButton(context.getString(android.R.string.ok), null);
+        } else {
+            int selected = getShortcutFolder(currentAccount);
+            String[] names = new String[folders.size()];
+            for (int i = 0; i < names.length; i++) {
+                MessagesController.DialogFilter folder = folders.get(i);
+                names[i] = (folder.id == selected ? "✓ " : "") + folder.name;
+            }
+            dialog.setItems(names, (ignored, index) ->
+                        shortcutSettings().edit().putInt(folderKey(currentAccount), folders.get(index).id).apply())
+                    .setNegativeButton(context.getString(android.R.string.cancel), null);
+        }
+        showDialog(dialog.create());
     }
 
     private void addBrandCard(Context context, LinearLayout parent) {

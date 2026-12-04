@@ -1598,6 +1598,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         int push_enc_id = 0;
         int push_msg_id = 0;
         int open_settings = 0;
+        int welogramFolder = 0;
+        boolean welogramUpdates = false;
         int open_widget_edit = -1;
         int open_widget_edit_type = -1;
         int open_new_dialog = 0;
@@ -2938,6 +2940,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                     }
+                } else if ("com.welogram.app".equals(getPackageName()) && "com.welogram.app.SHORTCUT_SAVED".equals(action)) {
+                    push_user_id = UserConfig.getInstance(currentAccount).getClientUserId();
+                } else if ("com.welogram.app".equals(getPackageName()) && "com.welogram.app.SHORTCUT_UPDATES".equals(action)) {
+                    welogramUpdates = true;
+                    open_settings = 42001;
+                } else if ("com.welogram.app".equals(getPackageName()) && "com.welogram.app.SHORTCUT_FOLDER".equals(action)) {
+                    welogramFolder = WelogramSettingsActivity.getShortcutFolder(currentAccount);
+                    if (welogramFolder == 0) {
+                        open_settings = 42001;
+                    } else {
+                        showDialogsList = true;
+                    }
                 } else if (intent.getAction().equals("org.telegram.messenger.OPEN_ACCOUNT")) {
                     open_settings = 1;
                 } else if (intent.getAction().equals("new_dialog")) {
@@ -3200,7 +3214,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else if (open_settings != 0) {
                 BaseFragment fragment;
                 boolean closePrevious = false;
-                if (open_settings == 1) {
+                if (open_settings == 42001) {
+                    fragment = new WelogramSettingsActivity(currentAccount).openFromShortcut(welogramUpdates);
+                } else if (open_settings == 1) {
                     fragment = new SettingsActivity();
                 } else if (open_settings == 2) {
                     fragment = new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC);
@@ -3416,6 +3432,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             RtmpStreamActivity.instance.dismiss();
         }
 
+        if (welogramFolder != 0) {
+            int folder = welogramFolder;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!actionBarLayout.getFragmentStack().isEmpty()
+                        && actionBarLayout.getFragmentStack().get(0) instanceof MainTabsActivity) {
+                    ((MainTabsActivity) actionBarLayout.getFragmentStack().get(0)).openFolder(folder);
+                }
+            });
+        }
         intent.setAction(null);
         return pushOpened;
     }

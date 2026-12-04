@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="welogram_saved" android:enabled="true"
+        android:shortcutShortLabel="@string/WeloGramShortcutSaved"
+        android:icon="@drawable/shortcut_user">
+        <intent android:action="com.welogram.app.SHORTCUT_SAVED"
+            android:targetPackage="com.welogram.app" android:targetClass="org.telegram.ui.LaunchActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="welogram_updates" android:enabled="true"
+        android:shortcutShortLabel="@string/WeloGramShortcutUpdates"
+        android:icon="@drawable/msg_download">
+        <intent android:action="com.welogram.app.SHORTCUT_UPDATES"
+            android:targetPackage="com.welogram.app" android:targetClass="org.telegram.ui.LaunchActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="welogram_folder" android:enabled="true"
+        android:shortcutShortLabel="@string/WeloGramShortcutFolder"
+        android:icon="@drawable/settings_folders">
+        <intent android:action="com.welogram.app.SHORTCUT_FOLDER"
+            android:targetPackage="com.welogram.app" android:targetClass="org.telegram.ui.LaunchActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramFeedTitle">Feed</string>
+    <string name="WeloGramFeedOpen">Abrir feed de canais</string>
+    <string name="WeloGramFeedFollow">Seguir no feed</string>
+    <string name="WeloGramFeedUnfollow">Deixar de seguir no feed</string>
+    <string name="WeloGramFeedLimit">Você pode seguir até 10 canais no feed.</string>
+    <string name="WeloGramFeedRefresh">Atualizar feed</string>
+    <string name="WeloGramFeedEmpty">Abra um canal público ou um perfil com canal público vinculado e toque em Seguir no feed.</string>
+    <string name="WeloGramFeedLoading">Carregando publicações…</string>
+    <string name="WeloGramFeedNoPosts">Os canais seguidos ainda não têm publicações disponíveis.</string>
+    <string name="WeloGramFeedUnavailable">Não foi possível carregar essas publicações. Tente atualizar o feed.</string>
+    <string name="WeloGramFeedPartial">Alguns canais não responderam. Toque em atualizar para tentar novamente.</string>
+    <string name="WeloGramFeedMedia">Publicação com mídia</string>
+    <string name="WeloGramFeedOriginal">Abrir publicação</string>
+</resources>

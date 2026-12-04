@@ -89,6 +89,25 @@ for upstream_variant, welogram_variant in (
     if manifest_source.count(upstream_variant) != 2:
         raise SystemExit("An alternate launcher icon changed upstream. Review the Welogram icon aliases.")
     manifest_source = manifest_source.replace(upstream_variant, welogram_variant)
+manifest_source, alias_count = re.subn(
+    r"(<activity-alias\b[\s\S]*?</activity-alias>)",
+    lambda match: match[1].replace(
+        "</activity-alias>",
+        '<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity-alias>',
+    ),
+    manifest_source,
+)
+if alias_count != 5:
+    raise SystemExit("Standalone launcher aliases changed upstream.")
+
+shortcuts_path = Path("TMessagesProj/src/main/res/xml/shortcuts.xml")
+shortcuts = shortcuts_path.read_text(encoding="utf-8")
+welcome_shortcuts = Path("welogram/launcher-shortcuts.xml").read_text(encoding="utf-8")
+start_tag = '<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">'
+if shortcuts.count(start_tag) != 1:
+    raise SystemExit("Standalone shortcuts resource changed upstream.")
+start, end = welcome_shortcuts.index("<shortcut "), welcome_shortcuts.rindex("</shortcuts>")
+shortcuts_path.write_text(shortcuts.replace(start_tag, start_tag + "\n    " + welcome_shortcuts[start:end]), encoding="utf-8")
 manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
 Path("TMessagesProj_AppStandalone/google-services.json").write_text(firebase, encoding="utf-8")

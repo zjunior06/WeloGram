@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramShortcutSection">Atalhos do ícone</string>
+    <string name="WeloGramShortcutChooseFolder">Escolher pasta do atalho</string>
+    <string name="WeloGramShortcutNoFolders">Crie uma pasta de conversas para usar este atalho.</string>
+    <string name="WeloGramShortcutSaved">Mensagens Salvas</string>
+    <string name="WeloGramShortcutUpdates">Buscar atualizações</string>
+    <string name="WeloGramShortcutFolder">Minha pasta</string>
+</resources>
