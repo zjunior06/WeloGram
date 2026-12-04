@@ -1,0 +1,70 @@
+import base64
+import binascii
+import json
+import os
+import re
+from pathlib import Path
+
+
+required_secrets = (
+    "TELEGRAM_API_ID",
+    "TELEGRAM_API_HASH",
+    "GOOGLE_SERVICES_JSON",
+    "RELEASE_KEYSTORE_BASE64",
+    "RELEASE_STORE_PASSWORD",
+    "RELEASE_KEY_ALIAS",
+    "RELEASE_KEY_PASSWORD",
+)
+missing = [name for name in required_secrets if not os.environ.get(name)]
+if missing:
+    raise SystemExit("Missing GitHub Actions secrets: " + ", ".join(missing))
+
+api_id = os.environ["TELEGRAM_API_ID"].strip()
+api_hash = os.environ["TELEGRAM_API_HASH"].strip()
+if not re.fullmatch(r"[1-9][0-9]{0,9}", api_id) or int(api_id) > 2_147_483_647:
+    raise SystemExit("TELEGRAM_API_ID must be a positive Java int")
+if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+    raise SystemExit("TELEGRAM_API_HASH must contain 32 hexadecimal characters")
+
+firebase = os.environ["GOOGLE_SERVICES_JSON"]
+try:
+    clients = json.loads(firebase)["client"]
+    packages = {
+        client["client_info"]["android_client_info"]["package_name"]
+        for client in clients
+    }
+except (ValueError, KeyError, TypeError):
+    raise SystemExit("GOOGLE_SERVICES_JSON must contain a Firebase Android configuration") from None
+if "com.welogram.app" not in packages:
+    raise SystemExit("GOOGLE_SERVICES_JSON must include the Android package com.welogram.app")
+
+try:
+    keystore = base64.b64decode(
+        "".join(os.environ["RELEASE_KEYSTORE_BASE64"].split()), validate=True
+    )
+except (ValueError, binascii.Error):
+    raise SystemExit("RELEASE_KEYSTORE_BASE64 must contain a base64-encoded keystore") from None
+if not keystore:
+    raise SystemExit("The decoded release keystore is empty")
+
+build_vars = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
+source = build_vars.read_text(encoding="utf-8")
+for pattern, replacement in (
+    (r"public static int APP_ID = \d+;", f"public static int APP_ID = {api_id};"),
+    (r'public static String APP_HASH = "[^"]*";', f'public static String APP_HASH = "{api_hash}";'),
+    (r"public static boolean CHECK_UPDATES = true;", "public static boolean CHECK_UPDATES = false;"),
+):
+    source, count = re.subn(pattern, replacement, source)
+    if count != 1:
+        raise SystemExit("BuildVars.java changed upstream. Review the distribution configuration.")
+
+manifest = Path("TMessagesProj/config/release/AndroidManifest_standalone.xml")
+manifest_source = manifest.read_text(encoding="utf-8")
+app_label = 'android:label="@string/AppName"'
+if manifest_source.count(app_label) != 1:
+    raise SystemExit("Standalone manifest changed upstream. Review the WeloGram app label.")
+
+manifest.write_text(manifest_source.replace(app_label, 'android:label="WeloGram"'), encoding="utf-8")
+build_vars.write_text(source, encoding="utf-8")
+Path("TMessagesProj_AppStandalone/google-services.json").write_text(firebase, encoding="utf-8")
+Path("TMessagesProj/config/release.keystore").write_bytes(keystore)

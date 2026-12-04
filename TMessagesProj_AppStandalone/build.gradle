@@ -23,11 +23,13 @@ dependencies {
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
+def welogramDistribution = providers.gradleProperty('welogramDistribution').orElse('false').get().toBoolean()
+
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
 
-    defaultConfig.applicationId = APP_PACKAGE
+    defaultConfig.applicationId = welogramDistribution ? 'com.welogram.app' : APP_PACKAGE
 
 
     lint {
@@ -56,9 +58,9 @@ android {
 
         release {
             storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            storePassword(welogramDistribution ? providers.environmentVariable('RELEASE_STORE_PASSWORD').get() : RELEASE_STORE_PASSWORD)
+            keyAlias(welogramDistribution ? providers.environmentVariable('RELEASE_KEY_ALIAS').get() : RELEASE_KEY_ALIAS)
+            keyPassword(welogramDistribution ? providers.environmentVariable('RELEASE_KEY_PASSWORD').get() : RELEASE_KEY_PASSWORD)
         }
     }
 
@@ -84,7 +86,9 @@ android {
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
-            applicationIdSuffix ".web"
+            if (!welogramDistribution) {
+                applicationIdSuffix ".web"
+            }
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
