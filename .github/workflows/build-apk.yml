@@ -62,7 +62,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
       - name: Build test APK
         if: "!inputs.distribution"
-        run: bash ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+        run: bash ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone -PwelogramArm64Only=true --stacktrace
       - name: Build WeloGram distribution APK
         if: inputs.distribution
         env:
@@ -71,7 +71,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           bash ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone \
-            -PwelogramDistribution=true --no-build-cache --no-configuration-cache
+            -PwelogramArm64Only=true -PwelogramDistribution=true --no-build-cache --no-configuration-cache
       - name: Verify distribution APK
         if: inputs.distribution
         run: |
@@ -84,10 +84,13 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           for apk in "${apks[@]}"; do
             "$tools/apksigner" verify "$apk"
-            "$tools/aapt" dump badging "$apk" | sed -n "1p" | grep "^package: name='com.welogram.app' "
+            badging="$("$tools/aapt" dump badging "$apk")"
+            grep "^package: name='com.welogram.app' " <<< "$badging"
+            grep -E "^native-code: 'arm64-v8a'[[:space:]]*$" <<< "$badging"
+            du -h "$apk"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.distribution && 'WeloGram-apk' || 'WeloGram-test-apk' }}
+          name: ${{ inputs.distribution && 'WeloGram-arm64-v8a' || 'WeloGram-test-arm64-v8a' }}
           path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
           if-no-files-found: error
