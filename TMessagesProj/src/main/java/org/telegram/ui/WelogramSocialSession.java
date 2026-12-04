@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 
 import org.json.JSONObject;
 import org.telegram.login.TelegramLogin;
@@ -30,6 +31,7 @@ import javax.net.ssl.HttpsURLConnection;
 import kotlin.Unit;
 
 public final class WelogramSocialSession {
+    private static final String LOGIN_LOG_TAG = "WeloGramFeedLogin";
     private static final String CLIENT_ID = "9277705333";
     private static final String LOGIN_HOST = "app2397386013-login.tg.dev";
     private static final String CONVEX = "https://curious-magpie-309.convex.cloud";
@@ -134,8 +136,17 @@ public final class WelogramSocialSession {
                         }
                     }
                 }
-            } catch (Exception ignored) {
-                // The caller displays a validation error without exposing the ID token.
+                if (outcome == LoginStatus.VALIDATION_FAILED) {
+                    if ("TELEGRAM_LOGIN_REQUIRED".equals(response.optString("errorData"))) {
+                        Log.w(LOGIN_LOG_TAG, "Convex viewer has no accepted Telegram identity");
+                    } else if (!"success".equals(response.optString("status"))) {
+                        Log.w(LOGIN_LOG_TAG, "Convex viewer returned an application error");
+                    } else {
+                        Log.w(LOGIN_LOG_TAG, "Convex viewer or token claims could not be validated");
+                    }
+                }
+            } catch (Exception error) {
+                Log.w(LOGIN_LOG_TAG, "Feed login validation failed: " + error.getClass().getSimpleName());
             }
             Session validated = session;
             LoginStatus result = outcome;
@@ -271,7 +282,11 @@ public final class WelogramSocialSession {
             try (OutputStream sink = connection.getOutputStream()) {
                 sink.write(payload.toString().getBytes(StandardCharsets.UTF_8));
             }
-            if (connection.getResponseCode() != 200) {
+            int httpStatus = connection.getResponseCode();
+            if (httpStatus != 200) {
+                if ("social:viewer".equals(path)) {
+                    Log.w(LOGIN_LOG_TAG, "Convex viewer returned HTTP " + httpStatus);
+                }
                 throw new IOException("Convex request failed");
             }
             try (InputStream source = connection.getInputStream()) {
