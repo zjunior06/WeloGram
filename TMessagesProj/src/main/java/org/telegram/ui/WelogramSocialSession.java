@@ -12,6 +12,10 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,6 +33,8 @@ final class WelogramSocialSession {
     private static final String CLIENT_ID = "9277705333";
     private static final String LOGIN_HOST = "app2397386013-login.tg.dev";
     private static final String CONVEX = "https://curious-magpie-309.convex.cloud";
+    static final int MAX_MEDIA_BYTES = 18 * 1024 * 1024;
+    private static final String MEDIA_ENDPOINT = "https://curious-magpie-309.convex.site/feed/media";
     private static final long LOGIN_TTL_MS = 10 * 60 * 1000L;
     private static final Map<Long, Session> sessions = new HashMap<>();
     private static PendingLogin pending;
@@ -124,11 +130,12 @@ final class WelogramSocialSession {
     }
 
     static void call(int account, boolean mutation, String path, JSONObject args, Result result) {
-        if (mutation && !isSignedIn(account)) {
+        boolean signedIn = isSignedIn(account);
+        if (mutation && !signedIn) {
             result.complete(null);
             return;
         }
-        String token = mutation ? sessions.get(UserConfig.getInstance(account).getClientUserId()).token : null;
+        String token = signedIn ? sessions.get(UserConfig.getInstance(account).getClientUserId()).token : null;
         Utilities.externalNetworkQueue.postRunnable(() -> {
             JSONObject response = null;
             try {
@@ -139,6 +146,83 @@ final class WelogramSocialSession {
             JSONObject value = response;
             AndroidUtilities.runOnUIThread(() -> result.complete(value));
         });
+    }
+
+    static void upload(Context context, int account, Uri uri, String type, String caption, Result result) {
+        if (!isSignedIn(account)) {
+            result.complete(null);
+            return;
+        }
+        String token = sessions.get(UserConfig.getInstance(account).getClientUserId()).token;
+        Utilities.externalNetworkQueue.postRunnable(() -> {
+            JSONObject response = null;
+            try {
+                response = uploadMedia(context, uri, type, caption, token);
+            } catch (Exception ignored) {
+                // Report the failure through the composer.
+            }
+            JSONObject value = response;
+            AndroidUtilities.runOnUIThread(() -> result.complete(value));
+        });
+    }
+
+    private static JSONObject uploadMedia(Context context, Uri uri, String type, String caption, String token) throws Exception {
+        File local = File.createTempFile("feed-media-", ".upload", context.getCacheDir());
+        try {
+            try (InputStream source = context.getContentResolver().openInputStream(uri);
+                 OutputStream sink = new FileOutputStream(local)) {
+                if (source == null) throw new IOException("Attachment is unavailable");
+                byte[] buffer = new byte[16384];
+                int total = 0;
+                int count;
+                while ((count = source.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_MEDIA_BYTES) throw new IOException("Attachment exceeds the size limit");
+                    sink.write(buffer, 0, count);
+                }
+                if (total == 0) throw new IOException("Attachment is empty");
+            }
+            return sendMedia(local, type, caption, token);
+        } finally {
+            // This file only stages the upload from the selected document.
+            local.delete();
+        }
+    }
+
+    private static JSONObject sendMedia(File local, String type, String caption, String token) throws Exception {
+        byte[] captionBytes = caption.getBytes(StandardCharsets.UTF_8);
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(MEDIA_ENDPOINT).openConnection();
+        connection.setRequestMethod("POST");
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(60000);
+        connection.setDoOutput(true);
+        connection.setFixedLengthStreamingMode((int) local.length() + 4 + captionBytes.length);
+        connection.setRequestProperty("Content-Type", type);
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            try (InputStream file = new FileInputStream(local);
+                 DataOutputStream output = new DataOutputStream(connection.getOutputStream())) {
+                output.writeInt(captionBytes.length);
+                output.write(captionBytes);
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = file.read(buffer)) != -1) output.write(buffer, 0, count);
+            }
+            if (connection.getResponseCode() != 200) throw new IOException("Attachment upload failed");
+            try (InputStream source = connection.getInputStream();
+                 ByteArrayOutputStream response = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[1024];
+                int count;
+                while ((count = source.read(buffer)) != -1) {
+                    if (response.size() + count > 8192) throw new IOException("Invalid upload response");
+                    response.write(buffer, 0, count);
+                }
+                return new JSONObject(new String(response.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private static JSONObject request(String token, boolean mutation, String path, JSONObject args) throws Exception {

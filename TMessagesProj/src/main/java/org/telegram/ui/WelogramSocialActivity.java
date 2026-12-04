@@ -2,7 +2,14 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.content.res.AssetFileDescriptor;
+import android.net.Uri;
 import android.graphics.Typeface;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -14,9 +21,11 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.MediaController;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.VideoView;
 
 import androidx.core.view.ViewCompat;
 
@@ -32,7 +41,10 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.BackupImageView;
 
+import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -41,7 +53,14 @@ import java.util.List;
 import java.util.Map;
 
 public final class WelogramSocialActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate {
+    private static final int PICK_MEDIA = 19741;
+    private static final String[] REACTIONS = {"❤️", "👍", "🔥", "🥰", "👏", "😁", "🤔", "😱", "😢", "🎉"};
+    private static WeakReference<WelogramSocialActivity> mediaPicker;
     private final boolean mainTab;
+    private AlertDialog postComposer;
+    private TextView attachmentLabel;
+    private Uri attachment;
+    private String attachmentType;
     private final Map<Long, List<ImageView>> badgeViews = new HashMap<>();
     private final Map<Long, Boolean> badgeVisibility = new HashMap<>();
     private final Map<Long, ListenerRegistration> badgeListeners = new HashMap<>();
@@ -149,6 +168,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
     @Override
     public void onFragmentDestroy() {
         generation++;
+        if (mediaPicker != null && mediaPicker.get() == this) mediaPicker = null;
         stopBadges();
         badgeViews.clear();
         badgeVisibility.clear();
@@ -173,16 +193,19 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         scroll.scrollTo(0, 0);
         if (!WelogramSocialSession.isSignedIn(currentAccount)) {
             addNotice(R.string.WeloGramSocialLoginInfo);
-            content.addView(action(R.string.WeloGramSocialLogin, () ->
-                    WelogramSocialSession.login(context, currentAccount, success -> {
-                        if (!isFinished && success) refresh();
-                        else if (!isFinished) notice(R.string.WeloGramSocialLoginFailed);
-                    })));
+            content.addView(action(R.string.WeloGramSocialLogin, this::signIn));
         } else {
             content.addView(action(postId == null ? R.string.WeloGramSocialPublish : R.string.WeloGramSocialComment,
                     () -> compose(postId == null ? "social:publish" : "social:comment", postId)));
         }
         loadPage();
+    }
+
+    private void signIn() {
+        WelogramSocialSession.login(context, currentAccount, success -> {
+            if (!isFinished && success) refresh();
+            else if (!isFinished) notice(R.string.WeloGramSocialLoginFailed);
+        });
     }
 
     private void loadPage() {
@@ -248,6 +271,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
             message.setPadding(0, dp(7), 0, dp(7));
             card.addView(message);
         }
+        addMedia(card, entry.optJSONObject("media"));
         JSONObject original = entry.optJSONObject("original");
         if (original != null) {
             LinearLayout quote = new LinearLayout(context);
@@ -256,6 +280,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
             quote.setBackground(Theme.createRoundRectDrawable(dp(10), getThemedColor(Theme.key_windowBackgroundGray)));
             addAuthor(quote, original.optJSONObject("author"));
             quote.addView(text(original.optString("body", ""), 14, Theme.key_windowBackgroundWhiteBlackText));
+            addMedia(quote, original.optJSONObject("media"));
             card.addView(quote);
         }
         if (postId == null) {
@@ -275,8 +300,119 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
                     addPostAction(actions, R.string.WeloGramSocialQuote, () -> compose("social:repost", id));
                 }
                 card.addView(actions);
+                addReactions(card, id, entry);
             }
         }
+    }
+
+    private void addMedia(LinearLayout card, JSONObject media) {
+        if (media == null) return;
+        String url = media.optString("url");
+        Uri uri = Uri.parse(url);
+        if (!"https".equals(uri.getScheme()) || !"curious-magpie-309.convex.cloud".equals(uri.getHost())) return;
+        if ("image".equals(media.optString("kind"))) {
+            BackupImageView preview = new BackupImageView(context);
+            preview.setImage(url, "320_240", (android.graphics.drawable.Drawable) null);
+            preview.setContentDescription(label(R.string.WeloGramSocialImage));
+            preview.setOnClickListener(view -> {
+                BackupImageView full = new BackupImageView(context);
+                full.setImage(url, "700_520", (android.graphics.drawable.Drawable) null);
+                FrameLayout frame = mediaFrame(full, 300);
+                showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                        .setView(frame).setPositiveButton(context.getString(android.R.string.ok), null).create());
+            });
+            card.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(200)));
+        } else {
+            card.addView(action(R.string.WeloGramSocialPlayVideo, () -> playVideo(uri)));
+        }
+    }
+
+    private FrameLayout mediaFrame(View media, int height) {
+        FrameLayout frame = new FrameLayout(context);
+        frame.addView(media, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height), Gravity.CENTER));
+        return frame;
+    }
+
+    private void playVideo(Uri uri) {
+        VideoView video = new VideoView(context);
+        MediaController controls = new MediaController(context);
+        video.setMediaController(controls);
+        video.setOnErrorListener((player, what, extra) -> {
+            notice(R.string.WeloGramSocialError);
+            return true;
+        });
+        AlertDialog dialog = new AlertDialog.Builder(context, getResourceProvider())
+                .setView(mediaFrame(video, 260))
+                .setPositiveButton(context.getString(android.R.string.ok), null).create();
+        if (showDialog(dialog, dismissed -> {
+            controls.hide();
+            video.stopPlayback();
+        }) != null) {
+            video.setVideoURI(uri);
+            video.start();
+        }
+    }
+
+    private void addReactions(LinearLayout card, String id, JSONObject initial) {
+        TextView summary = text("", 15, Theme.key_windowBackgroundWhiteGrayText);
+        card.addView(summary);
+        LinearLayout buttons = new LinearLayout(context);
+        TextView like = action(R.string.WeloGramSocialLike, null);
+        TextView picker = action(R.string.WeloGramSocialReact, null);
+        buttons.addView(like, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        buttons.addView(picker, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(buttons);
+
+        WelogramSocialSession.Result render = state -> {
+            JSONArray counts = state.optJSONArray("reactions");
+            StringBuilder line = new StringBuilder();
+            if (counts != null) {
+                for (int i = 0; i < counts.length(); i++) {
+                    JSONObject count = counts.optJSONObject(i);
+                    if (count == null) continue;
+                    if (line.length() > 0) line.append("   ");
+                    line.append(count.optString("emoji")).append(' ').append(count.optInt("count"));
+                }
+            }
+            summary.setText(line);
+            summary.setVisibility(line.length() == 0 ? View.GONE : View.VISIBLE);
+            String current = state.isNull("myReaction") ? "" : state.optString("myReaction");
+            like.setText(label(REACTIONS[0].equals(current) ? R.string.WeloGramSocialUnlike : R.string.WeloGramSocialLike));
+            like.setOnClickListener(view -> sendReaction(id, REACTIONS[0], current, like, picker, summary));
+            picker.setOnClickListener(view -> {
+                if (!WelogramSocialSession.isSignedIn(currentAccount)) {
+                    signIn();
+                    return;
+                }
+                showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                        .setTitle(label(R.string.WeloGramSocialReact))
+                        .setItems(REACTIONS, (dialog, index) -> sendReaction(id, REACTIONS[index], current, like, picker, summary))
+                        .setNegativeButton(context.getString(android.R.string.cancel), null).create());
+            });
+        };
+        // Keep the same views when the server returns the new selection and counts.
+        summary.setTag(render);
+        render.complete(initial);
+    }
+
+    private void sendReaction(String id, String emoji, String current, TextView like, TextView picker, TextView summary) {
+        if (!WelogramSocialSession.isSignedIn(currentAccount)) {
+            signIn();
+            return;
+        }
+        like.setEnabled(false);
+        picker.setEnabled(false);
+        WelogramSocialSession.call(currentAccount, true, "social:react",
+                data("postId", id, "emoji",
+                        emoji.equals(current) ? JSONObject.NULL : emoji), response -> {
+                    like.setEnabled(true);
+                    picker.setEnabled(true);
+                    if (!success(response) || response.optJSONObject("value") == null) {
+                        if (!isFinished) notice(R.string.WeloGramSocialError);
+                        return;
+                    }
+                    ((WelogramSocialSession.Result) summary.getTag()).complete(response.optJSONObject("value"));
+                });
     }
 
     private void addAuthor(LinearLayout parent, JSONObject author) {
@@ -325,6 +461,10 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
 
     private void compose(String path, String target) {
         if (busy || getParentActivity() == null) return;
+        if (target == null) {
+            composePost();
+            return;
+        }
         boolean quote = "social:repost".equals(path);
         EditText input = new EditText(context);
         input.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -350,6 +490,132 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
                     if (target != null) put(args, "postId", target);
                     mutate(path, args);
                 }).create());
+    }
+
+    private void composePost() {
+        EditText input = new EditText(context);
+        input.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        input.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
+        input.setHint(R.string.WeloGramSocialWrite);
+        input.setMinLines(2);
+        input.setMaxLines(6);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
+        LinearLayout form = new LinearLayout(context);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), 0, dp(20), 0);
+        form.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        attachmentLabel = action(R.string.WeloGramSocialAttach, this::pickMedia);
+        form.addView(attachmentLabel);
+        TextView remove = action(R.string.WeloGramSocialRemoveAttachment, () -> {
+            attachment = null;
+            attachmentType = null;
+            attachmentLabel.setText(R.string.WeloGramSocialAttach);
+        });
+        form.addView(remove);
+        attachment = null;
+        attachmentType = null;
+        AlertDialog dialog = new AlertDialog.Builder(context, getResourceProvider())
+                .setTitle(label(R.string.WeloGramSocialPublish))
+                .setView(form)
+                .setNegativeButton(context.getString(android.R.string.cancel), null)
+                .setPositiveButton(label(R.string.WeloGramSocialSend), null).create();
+        if (showDialog(dialog, dismissed -> {
+            postComposer = null;
+            attachmentLabel = null;
+            attachment = null;
+            attachmentType = null;
+            if (mediaPicker != null && mediaPicker.get() == this) mediaPicker = null;
+        }) == null) return;
+        postComposer = dialog;
+        View publish = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        publish.setOnClickListener(view -> {
+            String body = input.getText().toString().trim();
+            if (body.isEmpty() && attachment == null) {
+                notice(R.string.WeloGramSocialWrite);
+                return;
+            }
+            if (!WelogramSocialSession.isSignedIn(currentAccount)) {
+                dialog.dismiss();
+                signIn();
+                return;
+            }
+            if (attachment == null) {
+                dialog.dismiss();
+                mutate("social:publish", data("body", body));
+                return;
+            }
+            publish.setEnabled(false);
+            attachmentLabel.setEnabled(false);
+            remove.setEnabled(false);
+            TextView publishText = (TextView) publish;
+            publishText.setText(R.string.WeloGramSocialUploading);
+            WelogramSocialSession.upload(context.getApplicationContext(), currentAccount, attachment, attachmentType, body, response -> {
+                if (isFinished) return;
+                if (success(response)) {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    refresh();
+                } else if (dialog.isShowing()) {
+                    publish.setEnabled(true);
+                    attachmentLabel.setEnabled(true);
+                    remove.setEnabled(true);
+                    publishText.setText(R.string.WeloGramSocialSend);
+                    notice(R.string.WeloGramSocialUploadError);
+                }
+            });
+        });
+    }
+
+    private void pickMedia() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        picker.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/webm"
+        });
+        mediaPicker = new WeakReference<>(this);
+        try {
+            startActivityForResult(picker, PICK_MEDIA);
+        } catch (ActivityNotFoundException error) {
+            mediaPicker = null;
+            notice(R.string.WeloGramSocialError);
+        }
+    }
+
+    @Override
+    public boolean dismissDialogOnPause(Dialog dialog) {
+        if (dialog == postComposer && mediaPicker != null && mediaPicker.get() == this) return false;
+        return super.dismissDialogOnPause(dialog);
+    }
+
+    static boolean handleMediaResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != PICK_MEDIA) return false;
+        WelogramSocialActivity activity = mediaPicker == null ? null : mediaPicker.get();
+        mediaPicker = null;
+        if (activity != null && activity.attachmentLabel != null && resultCode == Activity.RESULT_OK && data != null) {
+            activity.setAttachment(data.getData());
+        }
+        return true;
+    }
+
+    private void setAttachment(Uri uri) {
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        String type = context.getContentResolver().getType(uri);
+        if (type == null || !(type.startsWith("image/") || type.startsWith("video/"))) {
+            notice(R.string.WeloGramSocialUploadError);
+            return;
+        }
+        try (AssetFileDescriptor file = context.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            if (file == null || file.getLength() > WelogramSocialSession.MAX_MEDIA_BYTES) {
+                notice(R.string.WeloGramSocialUploadError);
+                return;
+            }
+        } catch (IOException | SecurityException error) {
+            notice(R.string.WeloGramSocialUploadError);
+            return;
+        }
+        attachment = uri;
+        attachmentType = type;
+        attachmentLabel.setText(type.startsWith("image/") ? R.string.WeloGramSocialImageAttached : R.string.WeloGramSocialVideoAttached);
     }
 
     private void mutate(String path, JSONObject args) {

@@ -17,4 +17,15 @@
     <string name="WeloGramSocialError">Não foi possível concluir. Tente novamente.</string>
     <string name="WeloGramSocialEmpty">Nenhuma publicação por aqui ainda.</string>
     <string name="WeloGramSocialMore">Carregar mais</string>
+    <string name="WeloGramSocialLike">Curtir</string>
+    <string name="WeloGramSocialUnlike">Descurtir</string>
+    <string name="WeloGramSocialReact">Reagir</string>
+    <string name="WeloGramSocialAttach">Anexar imagem ou vídeo</string>
+    <string name="WeloGramSocialRemoveAttachment">Remover anexo</string>
+    <string name="WeloGramSocialImageAttached">Imagem anexada · trocar</string>
+    <string name="WeloGramSocialVideoAttached">Vídeo anexado · trocar</string>
+    <string name="WeloGramSocialImage">Imagem da publicação</string>
+    <string name="WeloGramSocialPlayVideo">Reproduzir vídeo</string>
+    <string name="WeloGramSocialUploading">Enviando…</string>
+    <string name="WeloGramSocialUploadError">Falha ao enviar. Use JPG, PNG, GIF, WebP, MP4 ou WebM de até 18 MiB.</string>
 </resources>

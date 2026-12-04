@@ -17,9 +17,16 @@ export default defineSchema({
     status,
     body: v.optional(v.string()),
     referenceId: v.optional(v.id("posts")),
+    media: v.optional(v.object({ id: v.id("_storage"), kind: v.union(v.literal("image"), v.literal("video")) })),
+    reactions: v.optional(v.array(v.object({ emoji: v.string(), count: v.number() }))),
   }).index("by_status", ["status"])
     .index("by_owner", ["owner"])
     .index("by_repost", ["owner", "kind", "referenceId", "status"]),
+  reactions: defineTable({
+    postId: v.id("posts"),
+    owner: v.string(),
+    emoji: v.string(),
+  }).index("by_post_owner", ["postId", "owner"]),
   comments: defineTable({
     postId: v.id("posts"),
     author: publicAuthor,
