@@ -258,7 +258,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         TextureView textureView = new TextureView(context);
         if (welogram) {
             ImageView artwork = new ImageView(context);
-            artwork.setImageResource(R.drawable.welogram_launcher_art);
+            artwork.setImageResource(R.drawable.welogram_entry_art);
             artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
             frameLayout2.addView(artwork, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
         } else {

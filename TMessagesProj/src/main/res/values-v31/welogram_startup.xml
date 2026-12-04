@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.WeloGram.Start" parent="Theme.TMessages.Start">
-        <item name="android:windowBackground">@color/welogram_launcher_background</item>
-        <item name="android:windowSplashScreenBackground">@color/welogram_launcher_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/welogram_launcher</item>
+        <item name="android:windowBackground">@color/welogram_startup_background</item>
+        <item name="android:windowSplashScreenBackground">@color/welogram_startup_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/welogram_splash_mark</item>
     </style>
 </resources>
