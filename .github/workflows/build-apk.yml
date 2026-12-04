@@ -20,8 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
           persist-credentials: false
+      - name: Fetch pinned submodules
+        run: git submodule update --init --recursive --depth 1 --jobs "$(nproc)"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,7 +40,7 @@ jobs:
         run: python3 .github/scripts/prepare-welogram-apk.py
       - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: ${{ inputs.distribution == true }}
+          cache-read-only: ${{ inputs.distribution == true }}
       - name: Install Android build tools
         shell: bash
         run: |
