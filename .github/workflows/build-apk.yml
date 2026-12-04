@@ -94,3 +94,35 @@ jobs:
           name: ${{ inputs.distribution && 'WeloGram-arm64-v8a' || 'WeloGram-test-arm64-v8a' }}
           path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+  publish:
+    name: Publish APK to GitHub Releases
+    if: inputs.distribution
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WeloGram-arm64-v8a
+          path: verified-apk
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t apks < <(find verified-apk -type f -name '*.apk')
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            echo "Expected one signed ARM64 APK; found ${#apks[@]}." >&2
+            exit 1
+          fi
+          asset="$RUNNER_TEMP/WeloGram-arm64-v8a.apk"
+          cp -- "${apks[0]}" "$asset"
+          tag="welogram-apk-$GITHUB_RUN_NUMBER"
+          notes="APK do WeloGram para Android ARM64 (com.welogram.app). [Execução do build]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$asset" --target "$GITHUB_SHA" \
+              --title "WeloGram APK #$GITHUB_RUN_NUMBER" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          fi
