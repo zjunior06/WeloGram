@@ -4,6 +4,6 @@
     <foreground>
         <inset
             android:drawable="@mipmap/welogram_launcher_bitmap"
-            android:inset="16dp" />
+            android:inset="18dp" />
     </foreground>
 </adaptive-icon>
