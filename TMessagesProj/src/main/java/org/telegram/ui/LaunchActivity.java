@@ -1589,6 +1589,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 return false;
             }
         }
+        if ("com.welogram.app".equals(getPackageName()) && WelogramSocialSession.handleCallback(intent.getData())) {
+            intent.setAction(null);
+            intent.setData(null);
+            return true;
+        }
         boolean pushOpened = false;
         long push_user_id = 0;
         long push_chat_id = 0;

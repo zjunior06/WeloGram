@@ -1,0 +1,199 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.util.Base64;
+
+import org.json.JSONObject;
+import org.telegram.login.TelegramLogin;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.net.ssl.HttpsURLConnection;
+
+import kotlin.Unit;
+
+final class WelogramSocialSession {
+    private static final String CLIENT_ID = "9277705333";
+    private static final String LOGIN_HOST = "app2397386013-login.tg.dev";
+    private static final String CONVEX = "https://curious-magpie-309.convex.cloud";
+    private static final long LOGIN_TTL_MS = 10 * 60 * 1000L;
+    private static final Map<Long, Session> sessions = new HashMap<>();
+    private static PendingLogin pending;
+
+    interface Result {
+        void complete(JSONObject response);
+    }
+
+    interface LoginResult {
+        void complete(boolean success);
+    }
+
+    private WelogramSocialSession() {}
+
+    static void login(Context context, int account, LoginResult result) {
+        long id = UserConfig.getInstance(account).getClientUserId();
+        if (id <= 0) {
+            result.complete(false);
+            return;
+        }
+        pending = new PendingLogin(id, result);
+        TelegramLogin.init(CLIENT_ID, "https://" + LOGIN_HOST + "/tglogin", Collections.singletonList("profile"));
+        try {
+            TelegramLogin.startLogin(context);
+        } catch (RuntimeException ignored) {
+            pending = null;
+            result.complete(false);
+        }
+    }
+
+    static boolean handleCallback(Uri uri) {
+        if (uri == null || !"https".equals(uri.getScheme()) || !LOGIN_HOST.equals(uri.getHost())
+                || !"/tglogin".equals(uri.getPath()) || uri.getPort() != -1 || uri.getUserInfo() != null) {
+            return false;
+        }
+        PendingLogin login = pending;
+        pending = null;
+        if (login == null || SystemClock.elapsedRealtime() - login.startedAt > LOGIN_TTL_MS) {
+            return true;
+        }
+        try {
+            TelegramLogin.handleLoginResponse(uri, data -> {
+                authenticate(login, data.getIdToken());
+                return Unit.INSTANCE;
+            }, error -> {
+                login.result.complete(false);
+                return Unit.INSTANCE;
+            });
+        } catch (RuntimeException ignored) {
+            login.result.complete(false);
+        }
+        return true;
+    }
+
+    private static void authenticate(PendingLogin login, String token) {
+        Utilities.externalNetworkQueue.postRunnable(() -> {
+            Session session = null;
+            try {
+                JSONObject response = request(token, false, "social:viewer", new JSONObject());
+                JSONObject author = response.optJSONObject("value");
+                if ("success".equals(response.optString("status")) && author != null
+                        && Long.toString(login.userId).equals(author.optString("telegramId"))) {
+                    String[] segments = token.split("\\.", -1);
+                    if (segments.length == 3) {
+                        byte[] decoded = Base64.decode(segments[1], Base64.URL_SAFE | Base64.NO_WRAP);
+                        long expires = new JSONObject(new String(decoded, StandardCharsets.UTF_8)).getLong("exp");
+                        if (expires > System.currentTimeMillis() / 1000) {
+                            session = new Session(token, expires);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Authentication failures are reported without exposing the ID token.
+            }
+            Session validated = session;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (validated != null) {
+                    sessions.put(login.userId, validated);
+                }
+                login.result.complete(validated != null);
+            });
+        });
+    }
+
+    static boolean isSignedIn(int account) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        Session session = sessions.get(userId);
+        if (session != null && session.expires > System.currentTimeMillis() / 1000 + 5) {
+            return true;
+        }
+        sessions.remove(userId);
+        return false;
+    }
+
+    static void call(int account, boolean mutation, String path, JSONObject args, Result result) {
+        if (!isSignedIn(account)) {
+            result.complete(null);
+            return;
+        }
+        Session session = sessions.get(UserConfig.getInstance(account).getClientUserId());
+        Utilities.externalNetworkQueue.postRunnable(() -> {
+            JSONObject response = null;
+            try {
+                response = request(session.token, mutation, path, args);
+            } catch (Exception ignored) {
+                // The caller displays an error and may retry.
+            }
+            JSONObject value = response;
+            AndroidUtilities.runOnUIThread(() -> result.complete(value));
+        });
+    }
+
+    private static JSONObject request(String token, boolean mutation, String path, JSONObject args) throws Exception {
+        URL endpoint = new URL(CONVEX + (mutation ? "/api/mutation" : "/api/query"));
+        HttpsURLConnection connection = (HttpsURLConnection) endpoint.openConnection();
+        connection.setRequestMethod("POST");
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            JSONObject payload = new JSONObject().put("path", path).put("args", args).put("format", "json");
+            try (OutputStream sink = connection.getOutputStream()) {
+                sink.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            if (connection.getResponseCode() != 200) {
+                throw new IOException("Convex request failed");
+            }
+            try (InputStream source = connection.getInputStream()) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = source.read(buffer)) >= 0) {
+                    if (output.size() + count > 1024 * 1024) {
+                        throw new IOException("Convex response is too large");
+                    }
+                    output.write(buffer, 0, count);
+                }
+                return new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static final class PendingLogin {
+        final long userId;
+        final LoginResult result;
+        final long startedAt = SystemClock.elapsedRealtime();
+
+        PendingLogin(long userId, LoginResult result) {
+            this.userId = userId;
+            this.result = result;
+        }
+    }
+
+    private static final class Session {
+        final String token;
+        final long expires;
+
+        Session(String token, long expires) {
+            this.token = token;
+            this.expires = expires;
+        }
+    }
+}

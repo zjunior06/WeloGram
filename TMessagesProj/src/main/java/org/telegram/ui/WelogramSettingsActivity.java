@@ -62,6 +62,8 @@ public class WelogramSettingsActivity extends BaseFragment {
         LinearLayout feedCard = addCard(context, content);
         addAction(context, feedCard, R.string.WeloGramFeedOpen, R.drawable.settings_chat, false,
                 () -> presentFragment(new WelogramFeedActivity(currentAccount)));
+        addAction(context, feedCard, R.string.WeloGramSocialTitle, R.drawable.settings_chat, false,
+                () -> presentFragment(new WelogramSocialActivity(currentAccount)));
 
         addSection(context, content, R.string.WeloGramHubBadges);
         LinearLayout badgeCard = addCard(context, content);

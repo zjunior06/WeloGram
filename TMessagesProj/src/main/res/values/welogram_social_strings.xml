@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramSocialTitle">Feed social</string>
+    <string name="WeloGramSocialLogin">Autorizar com Telegram</string>
+    <string name="WeloGramSocialLoginInfo">Autorize sua conta do Telegram para ler e publicar no feed social.</string>
+    <string name="WeloGramSocialLoginFailed">Não foi possível confirmar a conta. Use a mesma conta que está ativa no Welogram.</string>
+    <string name="WeloGramSocialPublish">Escrever publicação</string>
+    <string name="WeloGramSocialComment">Comentar</string>
+    <string name="WeloGramSocialComments">Comentários</string>
+    <string name="WeloGramSocialRepost">Repostar</string>
+    <string name="WeloGramSocialQuote">Citar</string>
+    <string name="WeloGramSocialReposted">Repostou</string>
+    <string name="WeloGramSocialQuoted">Repostou com comentário</string>
+    <string name="WeloGramSocialSend">Publicar</string>
+    <string name="WeloGramSocialWrite">Escreva uma mensagem</string>
+    <string name="WeloGramSocialError">Não foi possível concluir. Tente novamente.</string>
+    <string name="WeloGramSocialEmpty">Nenhuma publicação por aqui ainda.</string>
+    <string name="WeloGramSocialMore">Carregar mais</string>
+</resources>

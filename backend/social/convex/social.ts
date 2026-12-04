@@ -67,6 +67,11 @@ async function limitPostRate(ctx: MutationCtx, owner: string) {
   }
 }
 
+export const viewer = query({
+  args: {},
+  handler: async (ctx) => (await getAuthor(ctx)).author,
+});
+
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {

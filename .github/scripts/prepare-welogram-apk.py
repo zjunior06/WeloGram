@@ -112,3 +112,19 @@ manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
 Path("TMessagesProj_AppStandalone/google-services.json").write_text(firebase, encoding="utf-8")
 Path("TMessagesProj/config/release.keystore").write_bytes(keystore)
+
+library_manifest = Path("TMessagesProj/src/main/AndroidManifest.xml")
+library_source = library_manifest.read_text(encoding="utf-8")
+launch_block = re.search(r'<activity\s+android:name="org\.telegram\.ui\.LaunchActivity"[\s\S]*?</activity>', library_source)
+if launch_block is None:
+    raise SystemExit("The Android login callback could not be added to LaunchActivity.")
+callback = """            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app2397386013-login.tg.dev" android:path="/tglogin" />
+            </intent-filter>
+"""
+end = launch_block.end() - len("</activity>")
+library_source = library_source[:end] + callback.lstrip() + "        " + library_source[end:]
+library_manifest.write_text(library_source, encoding="utf-8")
