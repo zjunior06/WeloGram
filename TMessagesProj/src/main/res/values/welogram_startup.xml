@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="welogram_startup_background">#FFFFFF</color>
+    <color name="welogram_startup_background">#F8F3FF</color>
     <style name="Theme.WeloGram.Start" parent="Theme.TMessages.Start">
         <item name="android:windowBackground">@drawable/welogram_startup</item>
     </style>

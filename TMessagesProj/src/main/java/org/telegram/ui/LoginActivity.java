@@ -163,6 +163,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.CheckBoxCell;
+import org.telegram.ui.Components.WelogramAuthColors;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedPhoneNumberEditText;
 import org.telegram.ui.Components.AvatarDrawable;
@@ -422,7 +423,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public ProgressView(Context context) {
             super(context);
             paint.setColor(Theme.getColor(Theme.key_login_progressInner));
-            paint2.setColor(Theme.getColor(Theme.key_login_progressOuter));
+            paint2.setColor(WelogramAuthColors.getColor(Theme.key_login_progressOuter));
         }
 
         public void startProgressAnimation(long duration) {
@@ -477,7 +478,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void updateColors() {
             try {
                 paint.setColor(Theme.getColor(Theme.key_login_progressInner));
-                paint2.setColor(Theme.getColor(Theme.key_login_progressOuter));
+                paint2.setColor(WelogramAuthColors.getColor(Theme.key_login_progressOuter));
                 invalidate();
         
             } catch (Exception e) {
@@ -2122,7 +2123,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             countryButtonLinearLayout.addView(countryButton, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 0, 0));
             countryButtonLinearLayout.addView(chevronRight, LayoutHelper.createLinearRelatively(24, 24, 0, 0, 0, 14, 0));
 
-            countryOutlineView = new OutlineTextContainerView(context);
+            countryOutlineView = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             countryOutlineView.setText(getString(R.string.Country));
             countryOutlineView.addView(countryButtonLinearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 0, 0, 0, 0));
             countryOutlineView.setForceUseCenter(true);
@@ -2144,7 +2145,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             LinearLayout linearLayout = new LinearLayout(context);
             linearLayout.setOrientation(HORIZONTAL);
 
-            phoneOutlineView = new OutlineTextContainerView(context);
+            phoneOutlineView = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             phoneOutlineView.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 16, 8, 16, 8));
             phoneOutlineView.setText(getString(R.string.PhoneNumber));
             addView(phoneOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 8, 16, 8));
@@ -2175,7 +2176,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeField.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
             codeField.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             codeField.setBackground(null);
-//            codeField.setLineColors(getThemedColor(Theme.key_windowBackgroundWhiteInputField), getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated), getThemedColor(Theme.key_text_RedRegular));
+//            codeField.setLineColors(getThemedColor(Theme.key_windowBackgroundWhiteInputField), WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), getThemedColor(Theme.key_text_RedRegular));
             codeField.setShowSoftInputOnFocus(!(hasCustomKeyboard() && !isCustomKeyboardForceDisabled()));
             codeField.setContentDescription(getString(R.string.LoginAccessibilityCountryCode));
             linearLayout.addView(codeField, LayoutHelper.createLinear(55, 36, -9, 0, 0, 0));
@@ -2368,7 +2369,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             phoneField.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
             phoneField.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             phoneField.setBackground(null);
-//            phoneField.setLineColors(getThemedColor(Theme.key_windowBackgroundWhiteInputField), getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated), getThemedColor(Theme.key_text_RedRegular));
+//            phoneField.setLineColors(getThemedColor(Theme.key_windowBackgroundWhiteInputField), WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), getThemedColor(Theme.key_text_RedRegular));
             phoneField.setShowSoftInputOnFocus(!(hasCustomKeyboard() && !isCustomKeyboardForceDisabled()));
             phoneField.setContentDescription(getString(R.string.PhoneNumber));
             linearLayout.addView(phoneField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36));
@@ -2713,7 +2714,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
-            subtitleView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn));
+            subtitleView.setLinkTextColor(WelogramAuthColors.getColor(Theme.key_chat_messageLinkIn));
             for (int i = 0; i < countryButton.getChildCount(); i++) {
                 TextView textView = (TextView) countryButton.getChildAt(i);
                 textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -2726,13 +2727,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             plusTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
 
             codeField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            codeField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+            codeField.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
 
             codeDividerView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputField));
 
             phoneField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             phoneField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
-            phoneField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+            phoneField.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
 
             if (syncContactsBox != null) {
                 syncContactsBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
@@ -4332,13 +4333,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         @Override
         public void updateColors() {
             confirmTextView.setTextColor(Theme.getColor(isInCancelAccountDeletionMode() ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_windowBackgroundWhiteGrayText6));
-            confirmTextView.setLinkTextColor(Theme.getColor(Theme.key_chats_actionBackground));
+            confirmTextView.setLinkTextColor(WelogramAuthColors.getColor(Theme.key_chats_actionBackground));
             titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
 
             if (currentType == AUTH_TYPE_MISSED_CALL) {
                 missedCallDescriptionSubtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
                 missedCallDescriptionSubtitle2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-                missedCallArrowIconColor = applyColorFilter(missedCallArrowIcon, Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), missedCallArrowIconColor, PorterDuff.Mode.SRC_IN);
+                missedCallArrowIconColor = applyColorFilter(missedCallArrowIcon, WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), missedCallArrowIconColor, PorterDuff.Mode.SRC_IN);
                 missedCallPhoneIconColor = applyColorFilter(missedCallPhoneIcon, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), missedCallPhoneIconColor, PorterDuff.Mode.SRC_IN);
                 prefixTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             }
@@ -4359,14 +4360,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             timeText.setTextColor(Theme.getColor(timeTextColorTag));
 
             if (currentType != AUTH_TYPE_FRAGMENT_SMS) {
-                problemText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+                problemText.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             }
             wrongCode.setTextColor(Theme.getColor(Theme.key_text_RedBold));
         }
 
         private void applyLottieColors(RLottieDrawable drawable) {
             if (drawable != null) {
-                drawable.setLayerColor("Bubble", Theme.getColor(Theme.key_chats_actionBackground));
+                drawable.setLayerColor("Bubble", WelogramAuthColors.getColor(Theme.key_chats_actionBackground));
                 drawable.setLayerColor("Phone", Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 drawable.setLayerColor("Note", Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             }
@@ -5458,7 +5459,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     public class LoadingTextView extends TextView implements Theme.Colorable {
 
-        private final Drawable rippleDrawable = Theme.createSelectorDrawable(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteValueText), .10f), Theme.RIPPLE_MASK_ROUNDRECT_6DP);
+        private final Drawable rippleDrawable = Theme.createSelectorDrawable(Theme.multAlpha(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteValueText), .10f), Theme.RIPPLE_MASK_ROUNDRECT_6DP);
         public final LoadingDrawable loadingDrawable = new LoadingDrawable();
 
         public LoadingTextView(Context context) {
@@ -5469,12 +5470,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private int colorsGeneration = ThemeBind.generation();
-        private int appliedRippleColor = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteValueText), .10f);
+        private int appliedRippleColor = Theme.multAlpha(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteValueText), .10f);
 
         @Override
         public void updateColors() {
             try {
-                final int rippleColor = Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteValueText), .10f);
+                final int rippleColor = Theme.multAlpha(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteValueText), .10f);
                 if (rippleDrawable != null && rippleColor != appliedRippleColor) {
                     Theme.setSelectorDrawableColor(rippleDrawable, rippleColor, true);
                 }
@@ -5635,7 +5636,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             confirmTextView.setText(getString(R.string.LoginPasswordTextShort));
             addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));
 
-            outlineCodeField = new OutlineTextContainerView(context);
+            outlineCodeField = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             outlineCodeField.setText(getString(R.string.EnterPassword));
             codeField = new EditTextBoldCursor(context);
             codeField.setCursorSize(AndroidUtilities.dp(20));
@@ -5750,7 +5751,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             codeField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             codeField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
-            cancelButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            cancelButton.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             outlineCodeField.updateColor();
         }
 
@@ -6208,7 +6209,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             subtitleView.setText(getString(R.string.AddEmailSubtitle));
             addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));
 
-            emailOutlineView = new OutlineTextContainerView(context);
+            emailOutlineView = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             emailOutlineView.setText(getString(activityMode == MODE_CHANGE_LOGIN_EMAIL ? R.string.YourNewEmail : R.string.YourEmail));
 
             emailField = new EditTextBoldCursor(context);
@@ -6307,9 +6308,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
-            subtitleView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn));
+            subtitleView.setLinkTextColor(WelogramAuthColors.getColor(Theme.key_chat_messageLinkIn));
             emailField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            signInWithGoogleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            signInWithGoogleView.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             loginOrView.updateColors();
 
             emailOutlineView.invalidate();
@@ -6835,10 +6836,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             confirmTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
-            signInWithGoogleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            signInWithGoogleView.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             loginOrView.updateColors();
-            resendCodeView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
-            cantAccessEmailView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            resendCodeView.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            cantAccessEmailView.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             emailResetInView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             wrongCodeView.setTextColor(Theme.getColor(Theme.key_text_RedBold));
 
@@ -7441,7 +7442,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             confirmTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
-            troubleButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            troubleButton.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
 
             codeFieldContainer.invalidate();
         }
@@ -7666,7 +7667,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 6, 8, 16));
 
             for (int a = 0; a < codeField.length; a++) {
-                OutlineTextContainerView outlineField = new OutlineTextContainerView(context);
+                OutlineTextContainerView outlineField = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
                 outlineFields[a] = outlineField;
                 outlineField.setText(getString(stage == 0 ? a == 0 ? R.string.PleaseEnterNewFirstPasswordHint : R.string.PleaseEnterNewSecondPasswordHint : R.string.PasswordHintPlaceholder));
 
@@ -7787,12 +7788,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             confirmTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             for (EditTextBoldCursor editText : codeField) {
                 editText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                editText.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+                editText.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
             }
             for (OutlineTextContainerView outlineField : outlineFields) {
                 outlineField.updateColor();
             }
-            cancelButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            cancelButton.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             if (passwordButton != null) {
                 passwordButtonFilterColor = applyColorFilter(passwordButton, Theme.getColor(isPasswordVisible ? Theme.key_windowBackgroundWhiteInputFieldActivated : Theme.key_windowBackgroundWhiteHintText), passwordButtonFilterColor, PorterDuff.Mode.SRC_ATOP);
                 passwordButtonSelectorColor = applySelectorBackground(passwordButton, getThemedColor(Theme.key_listSelector), passwordButtonSelectorColor, 1);
@@ -8243,7 +8244,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             editTextContainer = new FrameLayout(context);
             addView(editTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 21, 8, 0));
 
-            firstNameOutlineView = new OutlineTextContainerView(context);
+            firstNameOutlineView = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             firstNameOutlineView.setText(getString(R.string.FirstName));
 
             firstNameField = new EditTextBoldCursor(context);
@@ -8268,7 +8269,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return false;
             });
 
-            lastNameOutlineView = new OutlineTextContainerView(context);
+            lastNameOutlineView = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             lastNameOutlineView.setText(getString(R.string.LastName));
 
             lastNameField = new EditTextBoldCursor(context);
@@ -8338,10 +8339,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             descriptionTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             firstNameField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            firstNameField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+            firstNameField.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
             lastNameField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            lastNameField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
-            wrongNumber.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            lastNameField.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+            wrongNumber.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             privacyView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             privacyView.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
 
@@ -8703,7 +8704,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 public void onAnimationEnd(Animator animation) {
                     keyboardLinearLayout.setAlpha(1);
                     startMessagingButton.setVisibility(View.VISIBLE);
-                    ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
+                    fragmentView.setBackgroundColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhite));
                     floatingButton.setButtonVisible(true, false);
 
                     FrameLayout frameLayout = (FrameLayout) fragmentView;
@@ -8718,7 +8719,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     callback.run();
                 }
             });
-            int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+            int bgColor = WelogramAuthColors.getColor(Theme.key_windowBackgroundWhite);
             int initialAlpha = Color.alpha(bgColor);
             animator.addUpdateListener(animation -> {
                 float val = (float) animation.getAnimatedValue();
@@ -8757,7 +8758,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void updateColors() {
-        fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        fragmentView.setBackgroundColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhite));
 
         backButtonFilterColor = applyColorFilter(backButtonView, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), backButtonFilterColor, PorterDuff.Mode.SRC_ATOP);
         backButtonSelectorColor = applySelectorBackground(backButtonView, Theme.getColor(Theme.key_listSelector), backButtonSelectorColor, Theme.RIPPLE_MASK_CIRCLE_20DP);
@@ -8769,11 +8770,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
         proxyButtonSelectorColor = applySelectorBackground(proxyButtonView, Theme.getColor(Theme.key_listSelector), proxyButtonSelectorColor, Theme.RIPPLE_MASK_CIRCLE_20DP);
 
-        radialProgressView.setProgressColor(Theme.getColor(Theme.key_chats_actionBackground));
+        radialProgressView.setProgressColor(WelogramAuthColors.getColor(Theme.key_chats_actionBackground));
 
         floatingButton.updateColors();
-        floatingButtonIcon.setColor(Theme.getColor(Theme.key_chats_actionIcon));
-        floatingButtonIcon.setBackgroundColor(Theme.getColor(Theme.key_chats_actionBackground));
+        floatingButtonIcon.setColor(WelogramAuthColors.getColor(Theme.key_chats_actionIcon));
+        floatingButtonIcon.setBackgroundColor(WelogramAuthColors.getColor(Theme.key_chats_actionBackground));
 
         for (SlideView slideView : views) {
             slideView.updateColors();
@@ -8984,8 +8985,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private int popupLayoutColor;
 
         private void updateColors() {
-            fabTransform.setColor(Theme.getColor(Theme.key_chats_actionIcon));
-            fabTransform.setBackgroundColor(Theme.getColor(Theme.key_chats_actionBackground));
+            fabTransform.setColor(WelogramAuthColors.getColor(Theme.key_chats_actionIcon));
+            fabTransform.setBackgroundColor(WelogramAuthColors.getColor(Theme.key_chats_actionBackground));
             final int popupColor = Theme.getColor(Theme.key_dialogBackground);
             if (popupLayout.getBackground() == null) {
                 popupLayout.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(12), popupColor));
@@ -9024,7 +9025,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                     Canvas canvas = new Canvas(bitmap);
                     canvas.scale(1.0f / scaleFactor, 1.0f / scaleFactor);
-                    canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    canvas.drawColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhite));
                     fragmentView.draw(canvas);
                     Utilities.stackBlurBitmap(bitmap, Math.max(8, Math.max(w, h) / 150));
                     blurredView.setBackground(new BitmapDrawable(getContext().getResources(), bitmap));
@@ -9267,7 +9268,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
             addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 5, 8, 16));
 
-            outlineField = new OutlineTextContainerView(context);
+            outlineField = new OutlineTextContainerView(context, WelogramAuthColors.resourcesProvider());
             outlineField.setText(getString(a == 0 ? R.string.SMSWord : R.string.SMSPhrase));
 
             codeField = new EditTextBoldCursor(context) {
@@ -9563,10 +9564,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             confirmTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText6));
             codeField.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            codeField.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+            codeField.setCursorColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
             codeField.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
             outlineField.updateColor();
-//            cancelButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+//            cancelButton.setTextColor(WelogramAuthColors.getColor(Theme.key_windowBackgroundWhiteBlueText4));
         }
 
         @Override
