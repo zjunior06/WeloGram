@@ -74,6 +74,10 @@ if manifest_source.count(upstream_theme) != 1:
 
 manifest_source = manifest_source.replace(app_label, 'android:label="@string/WeloGramName"')
 manifest_source = manifest_source.replace(upstream_theme, 'android:theme="@style/Theme.WeloGram.Start"')
+app_merge_override = 'tools:replace="android:supportsRtl"'
+if manifest_source.count(app_merge_override) != 1:
+    raise SystemExit("Standalone application manifest merge rules changed upstream.")
+manifest_source = manifest_source.replace(app_merge_override, 'tools:replace="android:supportsRtl,android:theme"')
 manifest_source = manifest_source.replace(upstream_icon + '"', '@mipmap/welogram_launcher"')
 manifest.write_text(manifest_source, encoding="utf-8")
 build_vars.write_text(source, encoding="utf-8")
