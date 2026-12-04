@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -178,12 +179,14 @@ public final class WelogramSocialSession {
                 Log.w(LOGIN_LOG_TAG, "Feed login validation failed: " + error.getClass().getSimpleName());
             }
             Session validated = session;
+            if (validated != null) {
+                saveSession(login.userId, validated);
+            }
             LoginStatus result = outcome;
             AndroidUtilities.runOnUIThread(() -> {
                 if (validated != null) {
                     sessions.put(login.userId, validated);
                     restoredSessions.add(login.userId);
-                    Utilities.externalNetworkQueue.postRunnable(() -> saveSession(login.userId, validated));
                 }
                 login.result.complete(result);
             });
@@ -193,17 +196,20 @@ public final class WelogramSocialSession {
     static boolean isSignedIn(int account) {
         long userId = UserConfig.getInstance(account).getClientUserId();
         if (userId <= 0) return false;
-        if (restoredSessions.add(userId)) {
-            Session restored = restoreSession(userId);
-            if (restored != null) sessions.put(userId, restored);
+        if (!restoredSessions.contains(userId)) {
+            try {
+                Session restored = restoreSession(userId);
+                if (restored != null) sessions.put(userId, restored);
+                restoredSessions.add(userId);
+            } catch (Exception error) {
+                Log.w(LOGIN_LOG_TAG, "Could not restore the Feed session: " + error.getClass().getSimpleName());
+            }
         }
         Session session = sessions.get(userId);
         if (session != null && session.expires > System.currentTimeMillis() / 1000 + 5) {
             return true;
         }
-        if (sessions.remove(userId) != null) {
-            Utilities.externalNetworkQueue.postRunnable(() -> sessionPreferences().edit().remove(Long.toString(userId)).apply());
-        }
+        sessions.remove(userId);
         return false;
     }
 
@@ -235,34 +241,36 @@ public final class WelogramSocialSession {
                     .toString().getBytes(StandardCharsets.UTF_8);
             String record = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
                     + Base64.encodeToString(cipher.doFinal(payload), Base64.NO_WRAP);
-            sessionPreferences().edit().putString(id, record).apply();
+            if (!sessionPreferences().edit().putString(id, record).commit()) {
+                Log.w(LOGIN_LOG_TAG, "Could not commit the Feed session to disk");
+            }
         } catch (Exception error) {
             Log.w(LOGIN_LOG_TAG, "Could not persist the Feed session: " + error.getClass().getSimpleName());
         }
     }
 
-    private static Session restoreSession(long userId) {
+    private static Session restoreSession(long userId) throws Exception {
         String id = Long.toString(userId);
         String record = sessionPreferences().getString(id, null);
         if (record == null) return null;
+
+        String[] parts = record.split(":", 2);
+        SecretKey key = sessionKey(false);
+        if (key == null || parts.length != 2) return null;
+
         try {
-            SecretKey key = sessionKey(false);
-            String[] parts = record.split(":", 2);
-            if (key != null && parts.length == 2) {
-                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
-                cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
-                JSONObject payload = new JSONObject(new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)),
-                        StandardCharsets.UTF_8));
-                long expires = payload.getLong("expires");
-                if (expires > System.currentTimeMillis() / 1000 + 5) {
-                    return new Session(payload.getString("token"), expires);
-                }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+            cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
+            JSONObject payload = new JSONObject(new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)),
+                    StandardCharsets.UTF_8));
+            long expires = payload.getLong("expires");
+            if (expires > System.currentTimeMillis() / 1000 + 5) {
+                return new Session(payload.getString("token"), expires);
             }
-        } catch (Exception error) {
-            Log.w(LOGIN_LOG_TAG, "Could not restore the Feed session: " + error.getClass().getSimpleName());
+        } catch (AEADBadTagException | IllegalArgumentException | JSONException error) {
+            Log.w(LOGIN_LOG_TAG, "Saved Feed session could not be decoded: " + error.getClass().getSimpleName());
         }
-        sessionPreferences().edit().remove(id).apply();
         return null;
     }
 
