@@ -180,17 +180,19 @@ jobs:
   announce:
     name: Announce the release on Telegram
     needs: publish
-    if: inputs.distribution && vars.TELEGRAM_UPDATES_CHANNEL != '' && github.run_attempt == 1
+    if: inputs.distribution && github.run_attempt == 1
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    env:
+      TELEGRAM_UPDATES_CHANNEL: ${{ vars.TELEGRAM_UPDATES_CHANNEL || secrets.TELEGRAM_UPDATES_CHANNEL }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Publish formatted channel post
+        if: env.TELEGRAM_UPDATES_CHANNEL != ''
         env:
-          TELEGRAM_UPDATES_CHANNEL: ${{ vars.TELEGRAM_UPDATES_CHANNEL }}
           TELEGRAM_UPDATES_BOT_TOKEN: ${{ secrets.TELEGRAM_UPDATES_BOT_TOKEN }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
         run: python3 .github/scripts/announce-welogram-release.py
