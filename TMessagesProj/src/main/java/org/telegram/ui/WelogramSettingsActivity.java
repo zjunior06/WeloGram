@@ -22,6 +22,8 @@ import org.telegram.ui.Cells.AppIconsSelectorCell;
 import org.telegram.ui.Cells.TextCell;
 
 public class WelogramSettingsActivity extends BaseFragment {
+    private final WelogramUpdater updater = new WelogramUpdater(this);
+
     public WelogramSettingsActivity(int account) {
         currentAccount = account;
     }
@@ -64,6 +66,7 @@ public class WelogramSettingsActivity extends BaseFragment {
 
         addSection(context, content, R.string.WeloGramHubProject);
         LinearLayout projectCard = addCard(context, content);
+        addAction(context, projectCard, R.string.WeloGramUpdateCheck, R.drawable.msg_download, true, updater::check);
         addAction(context, projectCard, R.string.WeloGramHubReleases, R.drawable.msg_download, true,
                 () -> Browser.openUrl(context, "https://github.com/zjunior06/WeloGram/releases/tag/welogram-latest"));
         addAction(context, projectCard, R.string.WeloGramHubSource, R.drawable.msg_link, false,

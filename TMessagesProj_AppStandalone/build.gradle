@@ -121,7 +121,9 @@ android {
         }
     }
 
-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+    defaultConfig.versionCode = providers.gradleProperty('welogramReleaseNumber')
+            .map { 100000 + Integer.parseInt(it) }
+            .getOrElse(Integer.parseInt(APP_VERSION_CODE))
 
     defaultConfig {
         minSdk 23

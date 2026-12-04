@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramUpdateCheck">Buscar atualizações</string>
+    <string name="WeloGramUpdateChecking">Buscando atualização…</string>
+    <string name="WeloGramUpdateCurrent">Você já está na versão mais recente.</string>
+    <string name="WeloGramUpdateCheckFailed">Não foi possível buscar atualizações. Tente novamente mais tarde.</string>
+    <string name="WeloGramUpdateAvailable">Atualização disponível</string>
+    <string name="WeloGramUpdateDetails">Welogram · Build #%1$s · %2$.1f MiB</string>
+    <string name="WeloGramUpdateDownload">Baixar atualização</string>
+    <string name="WeloGramUpdateDownloading">Baixando e verificando o APK…</string>
+    <string name="WeloGramUpdateDownloadFailed">Não foi possível baixar ou validar o APK.</string>
+    <string name="WeloGramUpdateInstallFailed">Não foi possível abrir o instalador do Android.</string>
+    <string name="WeloGramProfilePeerId">ID do Telegram</string>
+    <string name="WeloGramProfileCopyId">Copiar ID</string>
+    <string name="WeloGramProfileIdCopied">ID copiado</string>
+</resources>
