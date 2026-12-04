@@ -10894,22 +10894,39 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listAdapter.notifyItemChanged(position);
     }
 
+    private String getWelogramPeerId() {
+        return Long.toString(userId != 0 ? userId : chatId);
+    }
+
     private void showWeloGramPeerId() {
-        if (getParentActivity() == null) {
-            return;
+        Context context = getParentActivity();
+        if (context == null) return;
+
+        String peerId = getWelogramPeerId();
+        AlertDialog.Builder dialog = new AlertDialog.Builder(context, resourcesProvider)
+                .setTitle(context.getString(R.string.WeloGramProfilePeerId))
+                .setNegativeButton(getString(R.string.Cancel), null);
+        if (userId != 0 || currentChat == null) {
+            dialog.setMessage(peerId)
+                    .setPositiveButton(context.getString(R.string.WeloGramProfileCopyId),
+                            (view, which) -> copyWelogramPeerId(peerId));
+        } else {
+            long botId = ChatObject.isChannel(currentChat) ? -(1_000_000_000_000L + chatId) : -chatId;
+            String botApiId = Long.toString(botId);
+            String[] ids = {peerId, botApiId};
+            dialog.setItems(new CharSequence[]{
+                    context.getString(R.string.WeloGramProfileRawIdOption, peerId),
+                    context.getString(R.string.WeloGramProfileBotIdOption, botApiId),
+            }, (view, which) -> copyWelogramPeerId(ids[which]));
         }
-        String peerId = Long.toString(userId != 0 ? userId : chatId);
-        showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
-                .setTitle(getParentActivity().getString(R.string.WeloGramProfilePeerId))
-                .setMessage(peerId)
-                .setNegativeButton(getString(R.string.Cancel), null)
-                .setPositiveButton(getParentActivity().getString(R.string.WeloGramProfileCopyId), (dialog, which) -> {
-                    if (AndroidUtilities.addToClipboard(peerId) && !isFinished) {
-                        BulletinFactory.of(this).createCopyBulletin(
-                                ApplicationLoader.applicationContext.getString(R.string.WeloGramProfileIdCopied)).show();
-                    }
-                })
-                .create());
+        showDialog(dialog.create());
+    }
+
+    private void copyWelogramPeerId(String id) {
+        if (AndroidUtilities.addToClipboard(id) && !isFinished) {
+            BulletinFactory.of(this).createCopyBulletin(
+                    ApplicationLoader.applicationContext.getString(R.string.WeloGramProfileIdCopied)).show();
+        }
     }
 
     private void showWeloGramBadgeCard() {
@@ -11150,6 +11167,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 numberRow = rowCount++;
                 setUsernameRow = rowCount++;
                 bioRow = rowCount++;
+                if (showWelogramPeerId) {
+                    welogramPeerIdRow = rowCount++;
+                }
 
                 settingsSectionRow = rowCount++;
 
@@ -14074,7 +14094,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setText(holder.itemView.getContext().getString(following
                                 ? R.string.WeloGramFeedUnfollow : R.string.WeloGramFeedFollow), false);
                     } else if (position == welogramPeerIdRow) {
-                        textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramProfilePeerId), R.drawable.msg_link, false);
+                        textCell.setTextAndValueAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramProfilePeerId),
+                                getWelogramPeerId(), R.drawable.msg_link, false);
                     } else if (position == welogramBadgeRow) {
                         textCell.setTextAndIcon(ApplicationLoader.applicationContext.getString(R.string.WeloGramVerified), R.drawable.welogram_verified, false);
                     } else if (position == settingsTimerRow) {

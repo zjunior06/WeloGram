@@ -3,4 +3,6 @@
     <string name="WeloGramName">Welogram</string>
     <string name="WeloGramIntroMessage">Cliente independente que usa a API do Telegram.</string>
     <string name="WeloGramVerified">Verificado pelo Welogram</string>
+    <string name="WeloGramProfileRawIdOption">Copiar ID do Telegram (%1$s)</string>
+    <string name="WeloGramProfileBotIdOption">Copiar ID para bots (%1$s)</string>
 </resources>
