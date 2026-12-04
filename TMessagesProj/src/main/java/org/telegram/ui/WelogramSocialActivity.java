@@ -550,7 +550,7 @@ public final class WelogramSocialActivity extends BaseFragment implements MainTa
         showDialog(new AlertDialog.Builder(context, getResourceProvider())
                 .setTitle(label(R.string.WeloGramSocialDeletePost))
                 .setMessage(label(R.string.WeloGramSocialDeletePostConfirm))
-                .setPositiveButton(label(R.string.Delete), (dialog, which) -> {
+                .setPositiveButton(label(R.string.WeloGramSocialDeletePost), (dialog, which) -> {
                     if (WelogramSocialSession.isSignedIn(currentAccount)) {
                         mutate("social:removePost", data("postId", id));
                     } else {
