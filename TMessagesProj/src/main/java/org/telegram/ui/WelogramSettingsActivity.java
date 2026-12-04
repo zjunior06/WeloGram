@@ -1,58 +1,34 @@
 package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
-import android.text.InputType;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.Source;
-
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
-import org.telegram.messenger.WeloGramBadges;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.AppIconsSelectorCell;
 import org.telegram.ui.Cells.TextCell;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
 public class WelogramSettingsActivity extends BaseFragment {
-    private final FirebaseAuth auth = FirebaseAuth.getInstance();
-    private TextView status;
-    private TextCell signIn;
-    private TextCell signOut;
-    private TextCell grant;
-    private TextCell revoke;
-    private boolean admin;
-    private boolean working;
-    private int permissionCheck;
-
     public WelogramSettingsActivity(int account) {
         currentAccount = account;
     }
 
     @Override
     public View createView(Context context) {
-        actionBar.setTitle(welogramString(R.string.WeloGramSettingsTitle));
+        actionBar.setTitle(context.getString(R.string.WeloGramSettingsTitle));
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -64,260 +40,101 @@ public class WelogramSettingsActivity extends BaseFragment {
         });
 
         ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        content.setPadding(dp(16), dp(16), dp(16), dp(24));
         scroll.addView(content);
 
-        status = new TextView(context);
-        status.setTextSize(14);
-        status.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-        status.setPadding(dp(20), dp(18), dp(20), dp(12));
-        content.addView(status, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        signIn = addAction(content, R.string.WeloGramAdminSignIn, this::showSignIn);
-        grant = addAction(content, R.string.WeloGramGrantBadge, () -> choosePeerType(false));
-        revoke = addAction(content, R.string.WeloGramRevokeBadge, () -> choosePeerType(true));
-        signOut = addAction(content, R.string.WeloGramAdminSignOut, () -> {
-            permissionCheck++;
-            auth.signOut();
-            admin = false;
-            updateActions(R.string.WeloGramAdminSignInInfo);
-        });
-        updateActions(R.string.WeloGramAdminSignInInfo);
+        addBrandCard(context, content);
+
+        addSection(context, content, R.string.WeloGramHubBadges);
+        LinearLayout badgeCard = addCard(context, content);
+        addAction(context, badgeCard, R.string.WeloGramHubManageBadges, R.drawable.welogram_verified, false,
+                () -> presentFragment(new WelogramBadgeAdminActivity(currentAccount)));
+
+        addSection(context, content, R.string.WeloGramHubAppearance);
+        LinearLayout appearanceCard = addCard(context, content);
+        TextView iconHeading = text(context, context.getString(R.string.WeloGramHubLauncherIcon), 16, true);
+        iconHeading.setPadding(dp(18), dp(14), dp(18), 0);
+        appearanceCard.addView(iconHeading);
+        appearanceCard.addView(new AppIconsSelectorCell(context, this, currentAccount),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(116)));
+
+        addSection(context, content, R.string.WeloGramHubProject);
+        LinearLayout projectCard = addCard(context, content);
+        addAction(context, projectCard, R.string.WeloGramHubReleases, R.drawable.msg_download, true,
+                () -> Browser.openUrl(context, "https://github.com/zjunior06/WeloGram/releases/tag/welogram-latest"));
+        addAction(context, projectCard, R.string.WeloGramHubSource, R.drawable.msg_link, false,
+                () -> Browser.openUrl(context, "https://github.com/zjunior06/WeloGram"));
+
         fragmentView = scroll;
         return fragmentView;
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        checkPermission();
-    }
+    private void addBrandCard(Context context, LinearLayout parent) {
+        LinearLayout hero = new LinearLayout(context);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(15), dp(12), dp(20), dp(12));
+        hero.setBackground(Theme.createRoundRectDrawable(dp(22), Theme.isCurrentThemeDark() ? 0xFF2B2040 : 0xFFF0E6FF));
+        parent.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    private TextCell addAction(LinearLayout parent, int label, Runnable action) {
-        TextCell cell = new TextCell(parent.getContext(), 20, false, false, getResourceProvider());
-        cell.setText(welogramString(label), false);
-        cell.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 2));
-        cell.setOnClickListener(v -> action.run());
-        parent.addView(cell, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
-        return cell;
-    }
+        ImageView icon = new ImageView(context);
+        icon.setImageResource(R.drawable.welogram_entry_art);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        hero.addView(icon, new LinearLayout.LayoutParams(dp(76), dp(76)));
 
-    private void updateActions(int statusText) {
-        if (status == null || isFinished) {
-            return;
-        }
-        status.setText(welogramString(statusText));
-        boolean signedIn = auth.getCurrentUser() != null;
-        signIn.setVisibility(signedIn ? View.GONE : View.VISIBLE);
-        signOut.setVisibility(signedIn ? View.VISIBLE : View.GONE);
-        grant.setVisibility(admin ? View.VISIBLE : View.GONE);
-        revoke.setVisibility(admin ? View.VISIBLE : View.GONE);
-        signIn.setEnabled(!working);
-        signOut.setEnabled(!working);
-        grant.setEnabled(!working);
-        revoke.setEnabled(!working);
-    }
-
-    private void checkPermission() {
-        int check = ++permissionCheck;
-        FirebaseUser user = auth.getCurrentUser();
-        admin = false;
-        if (user == null) {
-            updateActions(R.string.WeloGramAdminSignInInfo);
-            return;
-        }
-        updateActions(R.string.WeloGramAdminChecking);
-        WeloGramBadges.admin(user.getUid()).get(Source.SERVER).addOnCompleteListener(task -> {
-            if (isFinished || check != permissionCheck) {
-                return;
-            }
-            if (!task.isSuccessful()) {
-                updateActions(R.string.WeloGramAdminCheckFailed);
-                return;
-            }
-            admin = Boolean.TRUE.equals(task.getResult().getBoolean("enabled"));
-            updateActions(admin ? R.string.WeloGramAdminReady : R.string.WeloGramAdminDenied);
-        });
-    }
-
-    private void showSignIn() {
-        Context context = getParentActivity();
-        if (context == null) {
-            return;
-        }
-        LinearLayout form = newForm(context);
-        EditText email = addField(form, R.string.WeloGramAdminEmail, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText password = addField(form, R.string.WeloGramAdminPassword, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        showDialog(new AlertDialog.Builder(context, getResourceProvider())
-                .setTitle(welogramString(R.string.WeloGramAdminSignIn))
-                .setView(form)
-                .setNegativeButton(getString(R.string.Cancel), null)
-                .setPositiveButton(getString(R.string.OK), (dialog, button) -> {
-                    String emailAddress = email.getText().toString().trim();
-                    String secret = password.getText().toString();
-                    if (emailAddress.isEmpty() || secret.isEmpty()) {
-                        showMessage(R.string.WeloGramAdminMissingCredentials);
-                        return;
-                    }
-                    working = true;
-                    updateActions(R.string.WeloGramAdminChecking);
-                    auth.signInWithEmailAndPassword(emailAddress, secret).addOnCompleteListener(task -> {
-                        working = false;
-                        if (task.isSuccessful()) {
-                            checkPermission();
-                        } else {
-                            updateActions(R.string.WeloGramAdminSignInFailed);
-                        }
-                    });
-                }).create());
-    }
-
-    private void choosePeerType(boolean remove) {
-        if (!admin || working || getParentActivity() == null) {
-            return;
-        }
-        String[] labels = {welogramString(R.string.WeloGramPeerUser), welogramString(R.string.WeloGramPeerGroup), welogramString(R.string.WeloGramPeerChannel)};
-        String[] types = {"user", "chat", "channel"};
-        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle(welogramString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
-                .setItems(labels, (dialog, index) -> showBadgeForm(types[index], remove))
-                .setNegativeButton(getString(R.string.Cancel), null)
-                .create());
-    }
-
-    private void showBadgeForm(String type, boolean remove) {
-        Context context = getParentActivity();
-        if (context == null || !admin || working) {
-            return;
-        }
-        LinearLayout form = newForm(context);
-        EditText peerId = addField(form, R.string.WeloGramPeerId, InputType.TYPE_CLASS_NUMBER);
-        EditText description = remove ? null : addField(form, R.string.WeloGramBadgeDescription, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        EditText related = remove ? null : addField(form, R.string.WeloGramBadgeRelatedHint, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        showDialog(new AlertDialog.Builder(context, getResourceProvider())
-                .setTitle(welogramString(remove ? R.string.WeloGramRevokeBadge : R.string.WeloGramGrantBadge))
-                .setView(form)
-                .setNegativeButton(getString(R.string.Cancel), null)
-                .setPositiveButton(getString(R.string.OK), (dialog, button) -> saveBadge(type, peerId.getText().toString(), description == null ? null : description.getText().toString().trim(), related == null ? "" : related.getText().toString()))
-                .create());
-    }
-
-    private LinearLayout newForm(Context context) {
-        LinearLayout form = new LinearLayout(context);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(24), dp(4), dp(24), dp(4));
-        return form;
-    }
-
-    private EditText addField(LinearLayout form, int hint, int inputType) {
-        EditText field = new EditText(form.getContext());
-        field.setSingleLine(true);
-        field.setInputType(inputType);
-        field.setHint(welogramString(hint));
-        field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
-        form.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return field;
-    }
-
-    private void saveBadge(String type, String enteredId, String description, String relatedInput) {
-        if (!admin || working) {
-            return;
-        }
-        long id;
+        LinearLayout titles = new LinearLayout(context);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPaddingRelative(dp(12), 0, 0, 0);
+        hero.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView title = text(context, context.getString(R.string.WeloGramName), 24, true);
+        titles.addView(title);
         try {
-            id = Long.parseLong(enteredId.trim());
-            if (id <= 0) {
-                throw new NumberFormatException();
+            String version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            if (version != null && !version.isEmpty()) {
+                TextView versionView = text(context, context.getString(R.string.WeloGramHubVersion, version), 13, false);
+                versionView.setTextColor(Theme.isCurrentThemeDark() ? 0xFFD7C1FD : 0xFF63459B);
+                titles.addView(versionView);
             }
-        } catch (NumberFormatException exception) {
-            showMessage(R.string.WeloGramBadgeInvalidId);
-            return;
-        }
-        if (description != null && (description.isEmpty() || description.length() > 240)) {
-            showMessage(R.string.WeloGramBadgeInvalidDescription);
-            return;
-        }
-        LinkedHashSet<String> usernames = new LinkedHashSet<>();
-        if (!relatedInput.trim().isEmpty()) {
-            for (String entry : relatedInput.split(",", -1)) {
-                String username = entry.trim().replaceFirst("^@", "");
-                if (!WeloGramBadges.isPublicUsername(username)) {
-                    showMessage(R.string.WeloGramBadgeRelatedInvalid);
-                    return;
-                }
-                usernames.add(username.toLowerCase(Locale.ROOT));
-            }
-            if (usernames.size() > 3) {
-                showMessage(R.string.WeloGramBadgeRelatedInvalid);
-                return;
-            }
-        }
-
-        working = true;
-        updateActions(R.string.WeloGramAdminSaving);
-        DocumentReference badge = WeloGramBadges.badge(type, id);
-        if (description == null) {
-            finishBadgeWrite(badge.delete(), true);
-        } else {
-            resolveRelatedProfiles(badge, description, new ArrayList<>(usernames), new ArrayList<>());
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // The hub can still be used if package version information is unavailable.
         }
     }
 
-    private void resolveRelatedProfiles(DocumentReference badge, String description, List<String> usernames, List<Map<String, Object>> profiles) {
-        if (isFinished) {
-            return;
-        }
-        if (profiles.size() == usernames.size()) {
-            Map<String, Object> data = new HashMap<>();
-            data.put("description", description);
-            data.put("verifiedAt", FieldValue.serverTimestamp());
-            data.put("related", profiles);
-            finishBadgeWrite(badge.set(data), false);
-            return;
-        }
-        String username = usernames.get(profiles.size());
-        getMessagesController().getUserNameResolver().resolve(username, null, true, peerId -> {
-            if (isFinished) {
-                return;
-            }
-            if (peerId == null || peerId == 0) {
-                working = false;
-                updateActions(R.string.WeloGramAdminReady);
-                showMessage(R.string.WeloGramBadgeRelatedUnavailable);
-                return;
-            }
-            Map<String, Object> profile = new HashMap<>();
-            profile.put("username", username);
-            profile.put("peerId", peerId);
-            profiles.add(profile);
-            resolveRelatedProfiles(badge, description, usernames, profiles);
-        });
+    private void addSection(Context context, LinearLayout parent, int label) {
+        TextView header = text(context, context.getString(label), 14, true);
+        header.setTextColor(Theme.isCurrentThemeDark() ? 0xFFC2A9FF : 0xFF7044B9);
+        header.setPaddingRelative(dp(6), dp(21), dp(6), dp(8));
+        parent.addView(header);
     }
 
-    private void finishBadgeWrite(Task<Void> operation, boolean remove) {
-        operation.addOnCompleteListener(task -> {
-            working = false;
-            if (task.isSuccessful()) {
-                updateActions(remove ? R.string.WeloGramBadgeRevoked : R.string.WeloGramBadgeGranted);
-            } else {
-                checkPermission();
-                showMessage(R.string.WeloGramAdminSaveFailed);
-            }
-        });
+    private LinearLayout addCard(Context context, LinearLayout parent) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Theme.createRoundRectDrawable(dp(16), getThemedColor(Theme.key_windowBackgroundWhite)));
+        parent.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return card;
     }
 
-    private static String welogramString(int id) {
-        return ApplicationLoader.applicationContext.getString(id);
+    private void addAction(Context context, LinearLayout card, int label, int icon, boolean divider, Runnable action) {
+        TextCell cell = new TextCell(context, 18, false, false, getResourceProvider());
+        cell.setTextAndIcon(context.getString(label), icon, divider);
+        cell.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), 0, getThemedColor(Theme.key_listSelector)));
+        cell.setOnClickListener(v -> action.run());
+        card.addView(cell, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(53)));
     }
 
-    private void showMessage(int text) {
-        if (!isFinished && getParentActivity() != null) {
-            showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                    .setMessage(welogramString(text))
-                    .setPositiveButton(getString(R.string.OK), null)
-                    .create());
+    private TextView text(Context context, String value, int size, boolean bold) {
+        TextView text = new TextView(context);
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        if (bold) {
+            text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         }
+        return text;
     }
 }

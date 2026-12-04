@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WeloGramHubBadges">Selos</string>
+    <string name="WeloGramHubManageBadges">Gerenciar selos</string>
+    <string name="WeloGramHubAppearance">Aparência</string>
+    <string name="WeloGramHubLauncherIcon">Ícone do app</string>
+    <string name="WeloGramHubProject">Projeto</string>
+    <string name="WeloGramHubReleases">Baixar a versão mais recente</string>
+    <string name="WeloGramHubSource">Código-fonte</string>
+    <string name="WeloGramHubVersion">Versão %1$s</string>
+</resources>
